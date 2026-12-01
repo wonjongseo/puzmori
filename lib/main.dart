@@ -740,6 +740,7 @@ class _GardenHomeState extends State<GardenHome> {
     ],
   );
   Future<void> _settings() async {
+    final musicPreview = false.obs;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -790,10 +791,32 @@ class _GardenHomeState extends State<GardenHome> {
                   value: s.sound.value,
                   onChanged: (v) {
                     s.sound.value = v;
-                    if (!v) unawaited(GameFeedback.stop());
+                    if (!v) unawaited(GameFeedback.stopEffects());
                     unawaited(s.setting('sound', '$v'));
                   },
                 ),
+                SwitchListTile(
+                  title: Text(t('music')),
+                  value: s.music.value,
+                  onChanged: (v) {
+                    s.music.value = v;
+                    if (!v) {
+                      musicPreview.value = false;
+                      unawaited(GameFeedback.stopMusic());
+                    }
+                    unawaited(s.setting('music', '$v'));
+                  },
+                ),
+                if (Theme.of(c).platform == TargetPlatform.iOS)
+                  SwitchListTile(
+                    title: Text(t('soundInSilent')),
+                    value: s.soundInSilent.value,
+                    onChanged: (v) {
+                      s.soundInSilent.value = v;
+                      if (musicPreview.value) unawaited(GameFeedback.startMusic(arcade: false, playInSilent: v));
+                      unawaited(s.setting('soundInSilent', '$v'));
+                    },
+                  ),
                 SwitchListTile(
                   title: Text(t('haptic')),
                   value: s.haptic.value,
@@ -804,9 +827,21 @@ class _GardenHomeState extends State<GardenHome> {
                 ),
                 Wrap(spacing: 8, children: [
                   OutlinedButton.icon(
-                    onPressed: s.sound.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: true, haptic: false)) : null,
+                    onPressed: s.sound.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: true, haptic: false, playInSilent: s.soundInSilent.value)) : null,
                     icon: const Icon(Icons.volume_up_rounded),
                     label: Text(t('testSound')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: s.music.value ? () {
+                      musicPreview.value = !musicPreview.value;
+                      if (musicPreview.value) {
+                        unawaited(GameFeedback.startMusic(arcade: false, playInSilent: s.soundInSilent.value));
+                      } else {
+                        unawaited(GameFeedback.stopMusic());
+                      }
+                    } : null,
+                    icon: Icon(musicPreview.value ? Icons.stop_rounded : Icons.music_note_rounded),
+                    label: Text(t(musicPreview.value ? 'stopMusic' : 'testMusic')),
                   ),
                   OutlinedButton.icon(
                     onPressed: s.haptic.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: false, haptic: true)) : null,
@@ -842,6 +877,7 @@ class _GardenHomeState extends State<GardenHome> {
         ),
       ),
     );
+    if (musicPreview.value) await GameFeedback.stopMusic();
   }
 }
 

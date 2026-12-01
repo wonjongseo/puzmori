@@ -71,6 +71,7 @@ class PlayerStore extends GetxController {
   final String? _directory;
   Database? _db;
   final language = deviceLanguage().obs, theme = 0.obs, sound = true.obs, haptic = true.obs;
+  final music = true.obs, soundInSilent = true.obs;
   final xp = 0.obs, total = 0.obs, wins = 0.obs;
   final seenGuides = <String>{}.obs;
   final favorites = <String>{}.obs;
@@ -114,6 +115,8 @@ class PlayerStore extends GetxController {
           .clamp(0, 2)
           .toInt();
       sound.value = settings['sound'] != 'false';
+      music.value = settings['music'] != 'false';
+      soundInSilent.value = settings['soundInSilent'] != 'false';
       haptic.value = settings['haptic'] != 'false';
       seenGuides.addAll((jsonDecode(settings['seenGuides'] ?? '[]') as List).whereType<String>());
       final f = jsonDecode(settings['favorites'] ?? '[]') as List;
@@ -307,6 +310,8 @@ class PlayerStore extends GetxController {
     seenGuides.clear();
     theme.value = 0;
     sound.value = true;
+    music.value = true;
+    soundInSilent.value = true;
     haptic.value = true;
     progress.clear();
     favorites.clear();

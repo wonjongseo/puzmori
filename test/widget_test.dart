@@ -14,6 +14,7 @@ void main() {
     tester,
   ) async {
     final s = PlayerStore()..language.value = 0;
+    s.music.value = false;
     final ads = Ads();
     await tester.pumpWidget(Puzmori(store: s, ads: ads));
     await tester.pumpAndSettle();
@@ -34,6 +35,7 @@ void main() {
   });
   testWidgets('puzzle screen renders, pauses and resumes', (tester) async {
     final s = PlayerStore()..language.value = 0;
+    s.music.value = false;
     final ads = Ads();
     final session = s.start(gameById('match3'));
     await tester.pumpWidget(
@@ -58,6 +60,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PlayerStore()..language.value = 0;
+    store.music.value = false;
     final ads = Ads();
     for (final g in games) {
       await tester.pumpWidget(

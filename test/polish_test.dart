@@ -38,7 +38,7 @@ void main() {
     }
   });
 
-  test('six distinct non-silent valid PCM wave cues', () {
+  test('ten distinct non-silent valid PCM wave cues', () {
     final fingerprints = <int>{};
     for (final cue in GameCue.values) {
       final bytes = GameFeedback.wave(cue);
@@ -90,6 +90,7 @@ void main() {
     Get.testMode = true;
     addTearDown(Get.reset);
     final store = PlayerStore()..language.value = 1;
+    store.music.value = false;
     final ads = Ads();
     await tester.pumpWidget(Puzmori(store: store, ads: ads));
     await tester.pumpAndSettle();

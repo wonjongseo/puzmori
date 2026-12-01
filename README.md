@@ -4,7 +4,8 @@
 
 - Flutter + GetX, SQLite local progress, English / 한국어 / 日本語 (device-language detection and in-app selection)
 - Daily challenges, XP, palette collection, favorites, offline gameplay and local two-player games
-- Original garden characters, match/drop animations, six synthesized sound cues, native haptics, and localized first-play guides for all 50 games
+- Original garden characters, match/drop animations, ten synthesized sound cues, two original bundled background music tracks, native haptics, and localized first-play guides for all 50 games
+- Swipe/flick board controls, animated Number Grove tiles, drag-to-steer paddles and cars
 - Optional Google AdMob monetization; development uses Google test ads
 
 ## Run

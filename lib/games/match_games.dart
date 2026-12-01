@@ -143,32 +143,41 @@ class MatchPuzzle extends Puzzle {
   }
 }
 
+/// Presentation-only record of a tile's actual path; never persisted.
+typedef NumberMotion = ({int from, int to, int value});
+
 class NumberMerge extends Puzzle {
   NumberMerge(GameInfo info, int seed) : super(info, seed, 4, 4) {
     _spawn();
     _spawn();
   }
+  List<NumberMotion> lastMotion = const [];
+  int motionRevision = 0, motionMove = -1;
+  int? lastSpawned;
   @override
   bool get directions => true;
   @override
   String get objective => '2048';
+  static int numberTone(int value) => value == 0 ? 0 : (value.bitLength - 1) % 8 + 1;
   @override
-  int tone(int i) => b[i] == 0 ? 0 : (b[i].bitLength - 1) % 8 + 1;
-  void _spawn() {
+  int tone(int i) => numberTone(b[i]);
+  int? _spawn() {
     final empty = [
       for (var i = 0; i < size; i++)
         if (b[i] == 0) i,
     ];
-    if (empty.isNotEmpty) {
-      b[empty[random(empty.length)]] = random(10) == 0 ? 4 : 2;
-    }
+    if (empty.isEmpty) return null;
+    final index = empty[random(empty.length)];
+    b[index] = random(10) == 0 ? 4 : 2;
+    return index;
   }
 
   @override
   void move(int d) {
-    if (ended) return;
+    if (ended || d < 0 || d > 3) return;
     remember();
     final old = List<int>.of(b);
+    final motion = <NumberMotion>[];
     for (var l = 0; l < 4; l++) {
       final ids = [
         for (var k = 0; k < 4; k++)
@@ -179,15 +188,18 @@ class NumberMerge extends Puzzle {
             _ => l * 4 + k,
           },
       ];
-      final a = ids.map((i) => b[i]).where((v) => v != 0).toList();
+      final source = ids.where((i) => old[i] != 0).toList();
       final result = <int>[];
-      for (var j = 0; j < a.length; j++) {
-        if (j + 1 < a.length && a[j] == a[j + 1]) {
-          result.add(a[j] * 2);
-          score += a[j] * 2;
+      for (var j = 0; j < source.length; j++) {
+        final from = source[j], to = ids[result.length], value = old[from];
+        motion.add((from: from, to: to, value: value));
+        if (j + 1 < source.length && value == old[source[j + 1]]) {
+          motion.add((from: source[j + 1], to: to, value: value));
+          result.add(value * 2);
+          score += value * 2;
           j++;
         } else {
-          result.add(a[j]);
+          result.add(value);
         }
       }
       for (var j = 0; j < 4; j++) {
@@ -199,7 +211,10 @@ class NumberMerge extends Puzzle {
       return;
     }
     moves++;
-    _spawn();
+    lastMotion = List.unmodifiable(motion);
+    motionMove = moves;
+    motionRevision++;
+    lastSpawned = _spawn();
     if (b.contains(2048)) {
       win();
     } else if (!b.contains(0) &&
