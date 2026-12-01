@@ -34,6 +34,7 @@ void main() {
       expect(first.storageWarning.value, false);
       await first.setting('language', '2');
       await first.favorite('sudoku');
+      await first.markGuideSeen('match3');
       final active = first.start(gameById('sudoku'));
       active.seconds = 17;
       active.hints = 2;
@@ -55,6 +56,7 @@ void main() {
       expect(restored.storageWarning.value, false);
       expect(restored.language.value, 2);
       expect(restored.favorites.contains('sudoku'), true);
+      expect(restored.seenGuides.contains('match3'), true);
       expect(restored.resume('sudoku')!.seconds, 17);
       expect(restored.resume('sudoku')!.hints, 2);
       expect(restored.xp.value, 200);
@@ -71,7 +73,9 @@ void main() {
       expect(empty.total.value, 0);
       expect(empty.progress, isEmpty);
       expect(empty.favorites, isEmpty);
+      expect(empty.seenGuides, isEmpty);
       await empty.closeDatabase();
     },
   );
 }
+

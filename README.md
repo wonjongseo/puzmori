@@ -2,13 +2,14 @@
 
 **A little play, every day.** — 50 original offline puzzle and mini-game modes for Android and iOS.
 
-- Flutter + GetX, SQLite local progress, English / 한국어 / 日本語
+- Flutter + GetX, SQLite local progress, English / 한국어 / 日本語 (device-language detection and in-app selection)
 - Daily challenges, XP, palette collection, favorites, offline gameplay and local two-player games
+- Original garden characters, match/drop animations, six synthesized sound cues, native haptics, and localized first-play guides for all 50 games
 - Optional Google AdMob monetization; development uses Google test ads
 
 ## Run
 
-Tested with Flutter 3.50.1 (Dart 3.14.0). Use a configured Android/iOS device.
+Previous baseline tested with Flutter 3.50.1 (Dart 3.14.0); the game-feel update requires a fresh build and test run. Use a configured Android/iOS device.
 
 ```bash
 flutter pub get
@@ -21,4 +22,5 @@ flutter test
 - [운영 광고·서명·배포 체크리스트](RELEASE.md)
 - [개발 협업 규칙](AGENTS.md)
 
-This development build implements all 50 game entries. Native device validation and store submission are not yet complete. See the specification for simplified game modes and remaining quality checks.
+This development build implements all 50 game entries. Rebuild the native app (not just hot reload) after this update. Native device validation and store submission are not yet complete. See the specification for simplified game modes and remaining quality checks.
+
