@@ -1,6 +1,6 @@
 # Puzmori — 제품 및 개발 사양서
 
-- 문서 버전: 1.0.0-dev
+- 문서 버전: 1.0.1-dev
 - 갱신일: 2026-12-01
 - 저장소: https://github.com/wonjongseo/puzmori
 - 대상: iOS / Android
@@ -142,6 +142,14 @@ Flutter 3.50.1 / Dart 3.14.0에서 `flutter pub get`, `flutter analyze --no-pub`
 
 **품질 제한:** 50종은 독립 ID/규칙을 갖는 기본 플레이 버전이며, 일부는 공통 규칙 엔진의 장르 변형(물/공/너트/링 정렬, 매치/주사위, 틱택토/오목/사목 등)이다. 탱그램·다각형 채우기는 폴리오미노 타일 맞추기, 마작은 단층 가장자리 짝맞추기, 골프 솔리테어/체스 전술은 제한된 모드, 회전 미로는 보드 회전 모드, 아케이드는 간격 기반 간단 규칙이다. 전체 스테이지 다양성·난이도·게임 밸런스·고급 애니메이션·전용 음원·실기기 60fps·광고 수익을 보장하지 않는다. 스도쿠/정렬은 해 검증, 기타 생성형은 알려진 해법을 갖는 구조/고정 레벨 등으로 생성하지만 모든 시드에 대한 완전 해 검증은 미수행. 노노그램은 단서 만족 상태로 완료하며 모든 패턴의 유일해 시험은 미수행. 본 구현을 스토어 상용 QA 완료로 해석하지 않는다.
 
+### iOS 빌드 설정 보완 (2026-12-01)
+
+- 사용자 Xcode 빌드에서 `Module 'google_mobile_ads' not found` 오류 및 AppIcon 미할당 이미지 경고를 확인했다.
+- Flutter의 Debug/Release/Profile xcconfig에 각각 CocoaPods의 Pods-Runner 설정과 Generated.xcconfig를 포함하도록 수정했다. Runner의 Profile 빌드는 전용 xcconfig를 사용한다.
+- 기존 Flutter 템플릿 아이콘 15개만 제거하고 Puzmori-1024.png 및 universal AppIcon 설정을 유지한다.
+- iOS 개발자는 병합 후 `flutter clean`, `flutter pub get`, `cd ios && pod install`을 실행하고 `ios/Runner.xcworkspace`를 열어 빌드한다. 생성된 플러그인 등록 소스는 직접 수정하지 않는다.
+- Xcode/CocoaPods가 없는 Linux 환경에서 실제 iOS 링크/실기기 빌드는 미검증이다.
+
 ## 9. 출시 검증 및 성공 지표
 
 - 빌드 및 테스트: flutter analyze, flutter test, Android/iOS 빌드, 실기기 테스트, 오프라인·재실행·백그라운드·광고 실패 검사.
@@ -166,6 +174,7 @@ Flutter 3.50.1 / Dart 3.14.0에서 `flutter pub get`, `flutter analyze --no-pub`
 | 2026-12-01 | 0.1.0 | 초기 제품 사양 및 업무 방식 |
 | 2026-12-01 | 0.1.1 | 재생성 저장소 docs 복원 |
 | 2026-12-01 | 1.0.0-dev | 사용자 지시로 Phase 분할 제거. 50종·공통 UX·저장·AdMob·출시 준비 통합 구현, 분석 및 70 테스트 검증 |
+| 2026-12-01 | 1.0.1-dev | iOS CocoaPods 빌드 설정 누락 수정, 미사용 아이콘 15개 제거, Xcode 실행 절차 보완; 기기 빌드 재확인 필요 |
 
 ## 12. 출시 전 실제 값·외부 작업
 
