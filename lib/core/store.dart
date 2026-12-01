@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../games/catalog.dart';
+import 'text.dart';
 import '../games/engine.dart';
 
 String dayKey(DateTime d) =>
@@ -69,8 +70,9 @@ class PlayerStore extends GetxController {
   final DatabaseFactory? _factory;
   final String? _directory;
   Database? _db;
-  final language = 0.obs, theme = 0.obs, sound = true.obs, haptic = true.obs;
+  final language = deviceLanguage().obs, theme = 0.obs, sound = true.obs, haptic = true.obs;
   final xp = 0.obs, total = 0.obs, wins = 0.obs;
+  final seenGuides = <String>{}.obs;
   final favorites = <String>{}.obs;
   final progress = <String, String>{}.obs;
   final records = <String, Map<String, int>>{}.obs;
@@ -105,7 +107,7 @@ class PlayerStore extends GetxController {
         for (final r in await _db!.query('settings'))
           r['k'] as String: r['v'] as String,
       };
-      language.value = (int.tryParse(settings['language'] ?? '') ?? 0)
+      language.value = (int.tryParse(settings['language'] ?? '') ?? deviceLanguage())
           .clamp(0, 2)
           .toInt();
       theme.value = (int.tryParse(settings['theme'] ?? '') ?? 0)
@@ -113,6 +115,7 @@ class PlayerStore extends GetxController {
           .toInt();
       sound.value = settings['sound'] != 'false';
       haptic.value = settings['haptic'] != 'false';
+      seenGuides.addAll((jsonDecode(settings['seenGuides'] ?? '[]') as List).whereType<String>());
       final f = jsonDecode(settings['favorites'] ?? '[]') as List;
       favorites.addAll(f.whereType<String>());
       recent.addAll(
@@ -149,6 +152,10 @@ class PlayerStore extends GetxController {
     } catch (_) {
       storageWarning.value = true;
     }
+  }
+
+  Future<void> markGuideSeen(String id) async {
+    if (seenGuides.add(id)) await setting('seenGuides', jsonEncode(seenGuides.toList()));
   }
 
   Future<void> favorite(String id) async {
@@ -296,7 +303,8 @@ class PlayerStore extends GetxController {
       storageWarning.value = true;
       return;
     }
-    language.value = 0;
+    language.value = deviceLanguage();
+    seenGuides.clear();
     theme.value = 0;
     sound.value = true;
     haptic.value = true;
@@ -311,3 +319,4 @@ class PlayerStore extends GetxController {
     _completed.clear();
   }
 }
+

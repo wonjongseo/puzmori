@@ -25,9 +25,9 @@ const games = <GameInfo>[
     Genre.match,
     '✿',
     [
-      'Swap adjacent tiles to match 3 or more. Reach the target in 30 moves.',
-      '인접 타일을 교환해 3개 이상 맞추세요. 30수 안에 목표 점수를 달성하세요.',
-      '隣のタイルを交換して3個以上そろえ、30手以内に目標点へ。',
+      'Tap neighbors or swipe a tile to match 3 or more. Reach the target in 30 moves.',
+      '인접 타일을 누르거나 밀어서 3개 이상 맞추세요. 30수 안에 목표 점수를 달성하세요.',
+      '隣をタップまたはスワイプして3個以上そろえ、30手以内に目標点へ。',
     ],
   ),
   GameInfo(
@@ -193,7 +193,7 @@ const games = <GameInfo>[
     '×',
     [
       'Two players place X and O. First with three in a line wins.',
-      '두 사람이 X와 O를 번갈아 놓아 세 줄을 만드세요.',
+      '두 사람이 X와 O를 번갈아 놓아 한 줄에 3개를 만드세요.',
       'XとOを交互に置き、3つ並べる。',
     ],
     twoPlayers: true,
@@ -586,3 +586,4 @@ const games = <GameInfo>[
   ),
 ];
 GameInfo gameById(String id) => games.firstWhere((g) => g.id == id);
+

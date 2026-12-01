@@ -1,4 +1,26 @@
+import 'dart:ui';
+
+int languageForLocales(Iterable<Locale> locales) {
+  for (final locale in locales) {
+    final index = const ['en', 'ko', 'ja'].indexOf(locale.languageCode);
+    if (index >= 0) return index;
+  }
+  return 0;
+}
+
+int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
+
 const translations = <String, List<String>>{
+  'goal': ['Goal', '목표', '目標'],
+  'tray': ['Tray', '트레이', 'トレイ'],
+  'goalRules': ['Goal & rules', '목표와 규칙', '目標とルール'],
+  'playTip': ['Controls & tips', '조작 방법과 팁', '操作方法とコツ'],
+  'startGame': ['Let’s play!', '게임 시작!', 'ゲーム開始！'],
+  'testSound': ['Test sound', '효과음 테스트', '効果音を試す'],
+  'testHaptic': ['Test haptics', '햅틱 테스트', '振動を試す'],
+  'go': ['Go!', '지금!', '今！'],
+  'movesLeft': ['Moves left', '남은 이동', '残り手数'],
+  'nextFruit': ['Next friend', '다음 과일', '次のフルーツ'],
   'home': ['Home', '홈', 'ホーム'],
   'games': ['Games', '게임', 'ゲーム'],
   'daily': ['Daily', '도전', 'デイリー'],
@@ -98,3 +120,4 @@ const translations = <String, List<String>>{
   'ready': ['Ready?', '준비됐나요?', '準備はいい？'],
 };
 String tr(String key, int lang) => translations[key]?[lang] ?? key;
+

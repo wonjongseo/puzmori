@@ -5,9 +5,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 
 import 'core/ads.dart';
+import 'core/feedback.dart';
+import 'core/garden_art.dart';
 import 'core/store.dart';
 import 'core/text.dart';
 import 'games/catalog.dart';
+import 'games/guide.dart';
 import 'games/play_screen.dart';
 
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -110,6 +113,7 @@ class _GardenHomeState extends State<GardenHome> {
   int tab = 0, filter = -1;
   String query = '';
   bool favoriteOnly = false;
+  bool openingGame = false;
   PlayerStore get s => widget.store;
   Ads get ads => widget.ads;
   String t(String k) => tr(k, s.language.value);
@@ -133,38 +137,50 @@ class _GardenHomeState extends State<GardenHome> {
       ) ??
       false;
   Future<void> launch(GameInfo info, {String? day, bool fresh = false}) async {
-    final key = day == null ? info.id : '$day:${info.id}';
-    var session = s.resume(key);
-    if (fresh && session != null) {
-      if (!await _confirm(t('restartConfirm'))) return;
-      session = null;
-    }
-    var difficulty = 1;
-    if (session == null &&
-        (info.id == 'sudoku' || info.id == 'minesweeper') &&
-        day == null) {
+    if (openingGame) return;
+    openingGame = true;
+    try {
+      if (!s.seenGuides.contains(info.id)) {
+        final accepted = await showGameGuide(context, info, s.language.value, intro: true);
+        if (!accepted || !mounted) return;
+        await s.markGuideSeen(info.id);
+      }
       if (!mounted) return;
-      final value = await showDialog<int>(
-        context: context,
-        builder: (c) => SimpleDialog(
-          title: Text(t('difficulty')),
-          children: [
-            for (var i = 0; i < 3; i++)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(c, i),
-                child: Text(t(['easy', 'normal', 'hard'][i])),
-              ),
-          ],
-        ),
-      );
-      if (value == null) return;
-      difficulty = value;
+      final key = day == null ? info.id : '$day:${info.id}';
+      var session = s.resume(key);
+      if (fresh && session != null) {
+        if (!await _confirm(t('restartConfirm'))) return;
+        session = null;
+      }
+      var difficulty = 1;
+      if (session == null &&
+          (info.id == 'sudoku' || info.id == 'minesweeper') &&
+          day == null) {
+        if (!mounted) return;
+        final value = await showDialog<int>(
+          context: context,
+          builder: (c) => SimpleDialog(
+            title: Text(t('difficulty')),
+            children: [
+              for (var i = 0; i < 3; i++)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(c, i),
+                  child: Text(t(['easy', 'normal', 'hard'][i])),
+                ),
+            ],
+          ),
+        );
+        if (value == null) return;
+        difficulty = value;
+      }
+      session ??= s.start(info, daily: day, difficulty: difficulty);
+      await s.visit(info.id);
+      await s.save(session);
+      if (!mounted) return;
+      await Get.to<void>(() => PlayScreen(session: session!, store: s, ads: ads));
+    } finally {
+      openingGame = false;
     }
-    session ??= s.start(info, daily: day, difficulty: difficulty);
-    await s.visit(info.id);
-    await s.save(session);
-    if (!mounted) return;
-    await Get.to<void>(() => PlayScreen(session: session!, store: s, ads: ads));
   }
 
   @override
@@ -189,17 +205,23 @@ class _GardenHomeState extends State<GardenHome> {
               ),
             ),
             const SizedBox(width: 11),
-            const Text(
+            const Flexible(child: Text(
               'puzmori',
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 letterSpacing: -1.4,
                 fontSize: 26,
               ),
-            ),
+            )),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: t('language'),
+            onPressed: _settings,
+            icon: const Icon(Icons.language_rounded),
+          ),
           TextButton.icon(
             onPressed: () => setState(() => tab = 3),
             icon: Icon(Icons.eco_rounded, color: accent, size: 20),
@@ -370,13 +392,7 @@ class _GardenHomeState extends State<GardenHome> {
               SizedBox(
                 width: 100,
                 height: 110,
-                child: CustomPaint(
-                  painter: GardenGlyph(
-                    hero.genre.index,
-                    hero.icon,
-                    Colors.black.withValues(alpha: .7),
-                  ),
-                ),
+                child: GardenHero(kind: games.indexOf(hero), celebrate: true),
               ),
             ],
           ),
@@ -481,14 +497,7 @@ class _GardenHomeState extends State<GardenHome> {
             color: genreColors[g.genre.index].withValues(alpha: .16),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Text(
-            g.icon,
-            style: TextStyle(
-              fontSize: 24,
-              color: genreColors[g.genre.index],
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          child: GardenArt(kind: games.indexOf(g), glyph: g.icon, size: 48),
         ),
         title: Text(
           g.name(s.language.value),
@@ -781,6 +790,7 @@ class _GardenHomeState extends State<GardenHome> {
                   value: s.sound.value,
                   onChanged: (v) {
                     s.sound.value = v;
+                    if (!v) unawaited(GameFeedback.stop());
                     unawaited(s.setting('sound', '$v'));
                   },
                 ),
@@ -792,6 +802,18 @@ class _GardenHomeState extends State<GardenHome> {
                     unawaited(s.setting('haptic', '$v'));
                   },
                 ),
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(
+                    onPressed: s.sound.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: true, haptic: false)) : null,
+                    icon: const Icon(Icons.volume_up_rounded),
+                    label: Text(t('testSound')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: s.haptic.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: false, haptic: true)) : null,
+                    icon: const Icon(Icons.vibration),
+                    label: Text(t('testHaptic')),
+                  ),
+                ]),
                 const Divider(),
                 Text(
                   t('privacyNote'),
@@ -821,42 +843,6 @@ class _GardenHomeState extends State<GardenHome> {
       ),
     );
   }
-}
-
-class GardenGlyph extends CustomPainter {
-  GardenGlyph(this.genre, this.glyph, this.ink);
-  final int genre;
-  final String glyph;
-  final Color ink;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: .26);
-    for (var i = 0; i < 5; i++) {
-      final x = (i % 2) * 40.0 + 15, y = (i ~/ 2) * 29.0 + 7;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, y, 36, 36),
-          const Radius.circular(12),
-        ),
-        paint,
-      );
-    }
-    final p = TextPainter(
-      text: TextSpan(
-        text: glyph,
-        style: TextStyle(color: ink, fontSize: 60, fontWeight: FontWeight.w800),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    p.paint(
-      canvas,
-      Offset((size.width - p.width) / 2, (size.height - p.height) / 2),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant GardenGlyph oldDelegate) =>
-      oldDelegate.glyph != glyph || oldDelegate.ink != ink;
 }
 
 class AdBanner extends StatefulWidget {
@@ -931,3 +917,4 @@ class _AdBannerState extends State<AdBanner> {
         )
       : const SizedBox.shrink();
 }
+

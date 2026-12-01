@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../core/ads.dart';
+import '../core/feedback.dart';
+import '../core/garden_art.dart';
 import '../core/store.dart';
 import '../core/text.dart';
 import 'engine.dart';
+import 'guide.dart';
 
 const _tones = [
   Color(0xff2a4139),
@@ -36,7 +38,7 @@ class PlayScreen extends StatefulWidget {
   State<PlayScreen> createState() => _PlayScreenState();
 }
 
-class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
+class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late Session session;
   Puzzle get p => session.puzzle;
   PlayerStore get s => widget.store;
@@ -53,9 +55,30 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   set freeHints(int v) => session.hints = v;
   Duration elapsed = Duration.zero;
   final Stopwatch watch = Stopwatch();
+  late final AnimationController effects;
+  int scoreDelta = 0;
+  bool celebrate = false;
+  int tileEpoch = 0;
+  final tileVersions = <int, int>{};
+  double swipeDelta = 0;
+
+  void _cue(GameCue cue) {
+    if (!foreground || ads.overlay.value) return;
+    unawaited(GameFeedback.play(cue, sound: s.sound.value, haptic: s.haptic.value));
+  }
+
+  void _burst(int delta, {bool win = false}) {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    setState(() {
+      scoreDelta = delta;
+      celebrate = win;
+    });
+    effects.forward(from: 0);
+  }
   @override
   void initState() {
     super.initState();
+    effects = AnimationController(vsync: this, duration: const Duration(milliseconds: 690));
     session = widget.session;
     paused = p.info.live;
     WidgetsBinding.instance.addObserver(this);
@@ -78,6 +101,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     foreground = state == AppLifecycleState.resumed;
     if (!foreground) {
       watch.stop();
+      unawaited(GameFeedback.stop());
       if (!p.ended) {
         paused = true;
         _save();
@@ -97,7 +121,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     }
     final before = watch.elapsed.inSeconds;
     if (p.info.live || p.info.id == 'memory') {
+      final oldScore = p.score;
       setState(() => p.tick());
+      if (!p.ended && p.score > oldScore) {
+        _cue(GameCue.match);
+        _burst(p.score - oldScore);
+      }
       if (p.ended) {
         unawaited(_finish());
         return;
@@ -114,23 +143,39 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     if (!p.ended) unawaited(s.save(session));
   }
 
-  void _feedback() {
-    if (s.haptic.value) unawaited(HapticFeedback.selectionClick());
-    if (s.sound.value) unawaited(SystemSound.play(SystemSoundType.click));
-  }
-
-  void _interact(VoidCallback fn) {
+  void _interact(VoidCallback fn, {GameCue? cue}) {
     if (paused || busy || !foreground || p.ended || ads.overlay.value) return;
-    final m = p.moves, score = p.score, selected = p.selected;
-    setState(fn);
-    if (m != p.moves || score != p.score || selected != p.selected) {
-      _feedback();
-    }
+    final m = p.moves, score = p.score;
+    setState(() {
+      fn();
+      final game = p;
+      if (game is MatchPuzzle && p.moves > m && p.score > score) {
+        tileEpoch++;
+        // Animate the cells above each match as well as the cleared cells.
+        for (final i in game.lastCleared) {
+          for (var r = 0; r <= i ~/ p.cols; r++) {
+            tileVersions[r * p.cols + i % p.cols] = tileEpoch;
+          }
+        }
+      }
+    });
     if (p.ended) {
       unawaited(_finish());
-    } else {
-      _save();
+      return;
     }
+    final delta = p.score - score;
+    _cue(cue ?? (delta > 0 ? GameCue.match : p.moves != m ? GameCue.move : GameCue.select));
+    if (delta > 0) _burst(delta);
+    _save();
+  }
+
+  void _matchSwipe(int i, int direction) {
+    final j = p.step(i, direction);
+    if (j < 0) return;
+    _interact(() {
+      p.selected = i;
+      p.tap(j);
+    });
   }
 
   Future<void> _finish() async {
@@ -146,10 +191,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       resultReady = true;
       busy = false;
     });
-    if (s.haptic.value && p.won) unawaited(HapticFeedback.mediumImpact());
-    if (s.sound.value && p.won) {
-      unawaited(SystemSound.play(SystemSoundType.alert));
-    }
+    _cue(p.won ? GameCue.win : p.status == 3 ? GameCue.move : GameCue.loss);
+    if (p.won) _burst(0, win: true);
   }
 
   void _togglePause() {
@@ -157,6 +200,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     setState(() => paused = !paused);
     if (paused) {
       watch.stop();
+      unawaited(GameFeedback.stop());
       _save();
     } else {
       watch.start();
@@ -166,19 +210,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   Future<void> _help() async {
     final wasPaused = paused;
     if (!paused && !p.ended) _togglePause();
-    await showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(t('help')),
-        content: Text(p.info.help(s.language.value)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(t('confirm')),
-          ),
-        ],
-      ),
-    );
+    await showGameGuide(context, p.info, s.language.value);
     if (mounted && !wasPaused && paused && foreground && !p.ended) {
       _togglePause();
     }
@@ -221,7 +253,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       freeHints++;
     }
     var ok = false;
-    _interact(() => ok = p.hint());
+    _interact(() => ok = p.hint(), cue: GameCue.hint);
     if (ok) {
       setState(() => freeHints--);
       _save();
@@ -271,6 +303,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       daily: session.daily,
       difficulty: session.difficulty,
     );
+    effects.reset();
+    tileVersions.clear();
     setState(() {
       session = next;
       recorded = false;
@@ -306,6 +340,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer?.cancel();
+    effects.dispose();
+    unawaited(GameFeedback.stop());
     watch.stop();
     WidgetsBinding.instance.removeObserver(this);
     _save();
@@ -388,7 +424,14 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      if (p.objective.isNotEmpty)
+                      if (p is FruitPuzzle)
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text(t('goal')),
+                          const SizedBox(width: 8),
+                          const GardenArt(kind: 9, size: 44),
+                          const Text('10'),
+                        ])
+                      else if (p.objective.isNotEmpty)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
@@ -400,7 +443,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
-                            p.objective,
+                            p.objective == 'P1' || p.objective == 'P2'
+                                ? '${t('player')} ${p.turn}'
+                                : '${t('goal')}  ${p.objective}',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: color.primary,
@@ -410,11 +455,35 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                      if (p.detail.isNotEmpty)
+                      if (p is FruitPuzzle)
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text(t('nextFruit')),
+                          const SizedBox(width: 8),
+                          GardenArt(kind: p.meta[0] - 1, size: 40),
+                        ])
+                      else if (p is TrioPuzzle)
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Expanded(child: Text(t('tray'), textAlign: TextAlign.center)),
+                          for (var index = 0; index < 7; index++)
+                            Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              width: 27, height: 32,
+                              decoration: BoxDecoration(
+                                color: color.surface,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: index < p.aux.length
+                                  ? GardenArt(kind: p.aux[index] - 1, size: 28)
+                                  : null,
+                            ),
+                          const SizedBox(width: 6),
+                        ])
+                      else if (p.detail.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            p.detail,
+                            p.detail == '● GO!' ? '● ${t('go')}' : p is MatchPuzzle ? '${t('movesLeft')}: ${math.max(0, 30 - p.moves)}' : p.detail,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
@@ -463,11 +532,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
-                                        Icons.spa_rounded,
-                                        size: 54,
-                                        color: color.primary,
-                                      ),
+                                      const GardenArt(kind: 2, size: 64),
                                       const SizedBox(height: 12),
                                       Text(
                                         t(p.info.live ? 'ready' : 'pause'),
@@ -489,6 +554,32 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                                 ),
                               ),
                             ),
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: AnimatedBuilder(
+                                animation: effects,
+                                builder: (context, _) {
+                                  final v = effects.value;
+                                  if (v <= 0 || v >= 1) return const SizedBox.shrink();
+                                  return Stack(alignment: Alignment.center, children: [
+                                    Positioned.fill(child: CustomPaint(painter: GardenBurstPainter(v, celebrate))),
+                                    if (scoreDelta > 0)
+                                      Transform.translate(
+                                        offset: Offset(0, -60 * v),
+                                        child: Opacity(
+                                          opacity: (1 - v).clamp(0.0,1.0).toDouble(),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+                                            decoration: BoxDecoration(color: color.primary, borderRadius: BorderRadius.circular(24)),
+                                            child: Text('+$scoreDelta', style: TextStyle(color: color.onPrimary, fontSize: 25, fontWeight: FontWeight.w900)),
+                                          ),
+                                        ),
+                                      ),
+                                  ]);
+                                },
+                              ),
+                            ),
+                          ),
                           if (busy)
                             const Center(child: CircularProgressIndicator()),
                         ],
@@ -559,14 +650,14 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                           ],
                         ),
                         const Divider(),
-                        Text(
-                          p.info.help(s.language.value),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            height: 1.4,
-                          ),
+                        TextButton.icon(
+                          onPressed: busy ? null : _help,
+                          icon: const Icon(Icons.menu_book_rounded),
+                          label: Text(t('help')),
                         ),
+                        Text(p.info.help(s.language.value), textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, height: 1.4)),
+                        
                       ] else if (resultReady)
                         _result(),
                     ],
@@ -784,46 +875,63 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
             bottom: i ~/ p.cols == 8 ? 2 : .6,
           )
         : const EdgeInsets.all(1.6);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final match = p is MatchPuzzle;
+    final visualSymbol = symbols.indexOf(label);
+    final cute = (p.info.id == 'match3' || p.info.id == 'memory' ||
+        p.info.id == 'triple_tile' || p.info.id == 'mahjong' ||
+        p.info.id == 'water_sort') && visualSymbol > 0;
+    final child = cute
+        ? GardenArt(kind: visualSymbol - 1, size: cell * .86)
+        : Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: TextStyle(
+              fontSize: math.min(28, cell * (label.length > 3 ? .29 : label.length > 2 ? .33 : .57)),
+              height: 1, fontWeight: FontWeight.w800, color: fg,
+            ),
+          );
+    final visual = p.info.live || reduceMotion
+        ? child
+        : AnimatedSwitcher(
+            duration: Duration(milliseconds: match ? 280 : 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInQuad,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: match
+                ? SlideTransition(
+                    position: Tween(begin: const Offset(0, -.72), end: Offset.zero).animate(animation),
+                    child: ScaleTransition(scale: Tween(begin: .66, end: 1.0).animate(animation), child: child),
+                  )
+                : ScaleTransition(scale: Tween(begin: .65, end: 1.0).animate(animation), child: child),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey((label, tone, tileVersions[i] ?? 0)),
+              child: child,
+            ),
+          );
     final tile = AnimatedContainer(
-      duration: Duration(milliseconds: p.info.live ? 45 : 130),
+      duration: Duration(milliseconds: reduceMotion ? 0 : p.info.live ? 45 : 150),
       curve: Curves.easeOutCubic,
       margin: spacing,
       decoration: BoxDecoration(
-        color: _tones[tone],
+        color: cute ? Color.lerp(_tones[tone], const Color(0xff2b4339), .74) : _tones[tone],
         borderRadius: BorderRadius.circular(math.min(10, cell * .18)),
         border: Border.all(
-          color: selected
-              ? Colors.white
-              : Colors.white.withValues(alpha: tone == 0 ? .05 : .12),
+          color: selected ? Colors.white : Colors.white.withValues(alpha: tone == 0 ? .05 : .12),
           width: selected ? 2.3 : 1,
         ),
+        boxShadow: selected ? [BoxShadow(color: _tones[tone].withValues(alpha: .45), blurRadius: 8)] : null,
       ),
-      child: Center(
-        child: AnimatedScale(
-          duration: const Duration(milliseconds: 140),
-          scale: selected ? .84 : 1,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              style: TextStyle(
-                fontSize: math.min(
-                  28,
-                  cell *
-                      (label.length > 3
-                          ? .29
-                          : label.length > 2
-                          ? .33
-                          : .57),
-                ),
-                height: 1,
-                fontWeight: FontWeight.w800,
-                color: fg,
-              ),
-            ),
+      child: ClipRect(
+        child: Center(
+          child: AnimatedScale(
+            duration: Duration(milliseconds: reduceMotion ? 0 : 140),
+            scale: selected ? .84 : 1,
+            child: Padding(padding: const EdgeInsets.all(2), child: visual),
           ),
         ),
       ),
@@ -832,11 +940,25 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       button: true,
       selected: selected,
       label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label',
-      child: InkWell(
-        onTap: () => _interact(() => p.tap(i)),
-        onLongPress: () => _interact(() => p.hold(i)),
-        borderRadius: BorderRadius.circular(8),
-        child: tile,
+      child: GestureDetector(
+        onHorizontalDragStart: match ? (_) => swipeDelta = 0 : null,
+        onHorizontalDragUpdate: match ? (d) => swipeDelta += d.delta.dx : null,
+        onHorizontalDragEnd: match ? (d) {
+          final delta = swipeDelta.abs() > 5 ? swipeDelta : (d.primaryVelocity ?? 0);
+          if (delta.abs() > 5) _matchSwipe(i, delta > 0 ? 1 : 3);
+        } : null,
+        onVerticalDragStart: match ? (_) => swipeDelta = 0 : null,
+        onVerticalDragUpdate: match ? (d) => swipeDelta += d.delta.dy : null,
+        onVerticalDragEnd: match ? (d) {
+          final delta = swipeDelta.abs() > 5 ? swipeDelta : (d.primaryVelocity ?? 0);
+          if (delta.abs() > 5) _matchSwipe(i, delta > 0 ? 2 : 0);
+        } : null,
+        child: InkWell(
+          onTap: () => _interact(() => p.tap(i)),
+          onLongPress: () => _interact(() => p.hold(i)),
+          borderRadius: BorderRadius.circular(8),
+          child: tile,
+        ),
       ),
     );
   }
@@ -866,15 +988,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          Icon(
-            p.won
-                ? Icons.emoji_events_rounded
-                : p.status == 3
-                ? Icons.handshake_outlined
-                : Icons.spa_outlined,
-            size: 48,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+          SizedBox(width: 100, height: 100,
+            child: GardenHero(kind: p.won ? 5 : 2, celebrate: p.won)),
           const SizedBox(height: 10),
           Text(
             t(
@@ -963,20 +1078,12 @@ class _FruitPainter extends CustomPainter {
             center: const Alignment(-.35, -.5),
           ).createShader(Rect.fromCircle(center: center, radius: r)),
       );
-      final painter = TextPainter(
-        text: TextSpan(
-          text: fruit[kind],
-          style: TextStyle(fontSize: r * 1.15),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(
-        canvas,
-        center - Offset(painter.width / 2, painter.height / 2),
-      );
+      drawGardenFriend(canvas, center, r * .79, kind - 1);
+
     }
   }
 
   @override
   bool shouldRepaint(covariant _FruitPainter oldDelegate) => true;
 }
+

@@ -4,6 +4,8 @@ class MatchPuzzle extends Puzzle {
   MatchPuzzle(GameInfo info, int seed) : super(info, seed, 8, 8) {
     _refresh();
   }
+  // Transient render hint: matched cells in the most recent legal swap.
+  final lastCleared = <int>{};
   bool get dice => info.id == 'dice_merge';
   int get target => dice ? 900 : 1200;
   @override
@@ -57,6 +59,7 @@ class MatchPuzzle extends Puzzle {
 
   @override
   void tap(int i) {
+    lastCleared.clear();
     if (ended) return;
     if (selected < 0 || !neighbors(selected).contains(i)) {
       selected = i;
@@ -76,6 +79,7 @@ class MatchPuzzle extends Puzzle {
     moves++;
     var combo = 1;
     while (m.isNotEmpty && combo <= 50) {
+      lastCleared.addAll(m);
       score += m.length * combo * 10;
       if (dice) {
         final values = {for (final j in m) j: b[j]};
@@ -785,3 +789,4 @@ class HexPuzzle extends Puzzle {
     }
   }
 }
+

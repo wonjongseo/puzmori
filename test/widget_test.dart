@@ -13,7 +13,8 @@ void main() {
   testWidgets('home, game catalog, daily and collection navigation', (
     tester,
   ) async {
-    final s = PlayerStore(), ads = Ads();
+    final s = PlayerStore()..language.value = 0;
+    final ads = Ads();
     await tester.pumpWidget(Puzmori(store: s, ads: ads));
     await tester.pumpAndSettle();
     expect(find.text('puzmori'), findsOneWidget);
@@ -32,7 +33,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('puzzle screen renders, pauses and resumes', (tester) async {
-    final s = PlayerStore(), ads = Ads();
+    final s = PlayerStore()..language.value = 0;
+    final ads = Ads();
     final session = s.start(gameById('match3'));
     await tester.pumpWidget(
       MaterialApp(
@@ -55,7 +57,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final store = PlayerStore(), ads = Ads();
+    final store = PlayerStore()..language.value = 0;
+    final ads = Ads();
     for (final g in games) {
       await tester.pumpWidget(
         MaterialApp(
@@ -74,3 +77,4 @@ void main() {
     await tester.pump();
   });
 }
+
