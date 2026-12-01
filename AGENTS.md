@@ -28,7 +28,7 @@
 git fetch origin
 git switch main
 git pull --ff-only origin main
-git merge --no-ff origin/작업브랜치
+git merge --no-ff --no-edit origin/작업브랜치
 git push origin main
 ```
 

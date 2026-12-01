@@ -17,6 +17,19 @@ flutter build ios --debug --no-codesign --dart-define=ADMOB_TEST_MODE=true
 
 CI Linux SQLite 테스트는 libsqlite3.so.0를 사용한다. Windows 테스트에는 별도 SQLite 환경이 필요할 수 있다.
 
+## iOS 의존성 설정 (Xcode 직접 실행 시)
+
+병합 후 기존 Xcode 창을 닫고 프로젝트 루트에서 실행한다.
+
+```bash
+flutter clean &&
+flutter pub get &&
+(cd ios && pod install) &&
+open ios/Runner.xcworkspace
+```
+
+`Runner.xcodeproj`가 아니라 `Runner.xcworkspace`를 열어야 한다. Debug/Release/Profile 각각의 Flutter xcconfig는 해당 Pods-Runner 설정을 포함한다. CocoaPods가 설치되지 않은 Mac은 먼저 설치한다. GeneratedPluginRegistrant 파일은 생성물이므로 직접 수정하지 않는다. 필요 시 CLI에서 `flutter run --dart-define=ADMOB_TEST_MODE=true`로 기기 빌드를 시도한다. iOS 빌드 성공은 실제 Mac/기기에서 확인해야 한다.
+
 ## AdMob
 - 디버그: 샘플 광고 단위, Release에서 테스트하려면 `--dart-define=ADMOB_TEST_MODE=true`.
 - 운영 광고 없는 빌드: `--dart-define=ADMOB_ENABLED=false`.
