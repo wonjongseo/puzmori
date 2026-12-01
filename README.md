@@ -1,17 +1,15 @@
-# puzmori
+# Puzmori
 
-A new Flutter project.
+A world of little challenges.
 
-## Getting Started
+Flutter 기반의 iOS/Android 오프라인 퍼즐·미니게임 컬렉션. 초기 10종을 목표로 하고 50종 이상으로 확장한다.
 
-This project is a starting point for a Flutter application.
+- [제품 및 개발 사양 (SPEC.md)](SPEC.md)
+- [프로젝트 작업 지침 (AGENTS.md)](AGENTS.md)
 
-A few resources to get you started if this is your first Flutter project:
+현재 기본 Flutter 프로젝트가 생성되어 있으며 실제 게임 및 공통 시스템 구현 전이다.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-# puzmori
+```bash
+flutter pub get
+flutter run
+```
