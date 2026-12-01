@@ -11,6 +11,22 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'music': ['Background music', '배경음악', 'BGM'],
+  'testMusic': ['Preview music', '배경음악 듣기', 'BGMを試す'],
+  'stopMusic': ['Stop preview', '미리듣기 중지', '試聴を停止'],
+  'soundInSilent': ['Play even in silent mode', '무음 모드에서도 소리 재생', '消音モードでも再生'],
+  'flickAny': ['Swipe up, down, left or right', '상하좌우로 손가락을 밀어보세요', '上下左右にスワイプ'],
+  'dragLane': ['Drag left or right to steer', '손가락을 좌우로 밀어 조종하세요', '左右にドラッグして操作'],
+  'aimDrop': ['Drag to aim, release to drop', '손가락으로 조준하고 놓으면 떨어져요', 'ドラッグで狙い、離して落とす'],
+  'swipeTile': ['Swipe a tile toward its neighbor', '타일을 이웃한 방향으로 밀어보세요', '隣のタイルへスワイプ'],
+  'dragSort': ['Drag from one column to another', '한 열에서 다른 열로 드래그하세요', '列から別の列へドラッグ'],
+  'slideTile': ['Slide a tile toward the empty space', '숫자를 빈칸 쪽으로 밀어보세요', '数字を空欄へスライド'],
+  'dragBlock': ['Drag a block along its axis', '블록을 움직일 수 있는 방향으로 밀어보세요', 'ブロックを動ける方向へスライド'],
+  'dropDisc': ['Tap a column or swipe down', '열을 누르거나 아래로 밀어보세요', '列をタップまたは下へスワイプ'],
+  'moveUp': ['Move up', '위로 이동', '上へ移動'],
+  'moveRight': ['Move right', '오른쪽 이동', '右へ移動'],
+  'moveDown': ['Move down', '아래로 이동', '下へ移動'],
+  'moveLeft': ['Move left', '왼쪽 이동', '左へ移動'],
   'goal': ['Goal', '목표', '目標'],
   'tray': ['Tray', '트레이', 'トレイ'],
   'goalRules': ['Goal & rules', '목표와 규칙', '目標とルール'],

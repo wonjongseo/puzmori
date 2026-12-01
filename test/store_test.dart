@@ -33,6 +33,8 @@ void main() {
       await first.open();
       expect(first.storageWarning.value, false);
       await first.setting('language', '2');
+      await first.setting('music', 'false');
+      await first.setting('soundInSilent', 'false');
       await first.favorite('sudoku');
       await first.markGuideSeen('match3');
       final active = first.start(gameById('sudoku'));
@@ -55,6 +57,8 @@ void main() {
       await restored.open();
       expect(restored.storageWarning.value, false);
       expect(restored.language.value, 2);
+      expect(restored.music.value, false);
+      expect(restored.soundInSilent.value, false);
       expect(restored.favorites.contains('sudoku'), true);
       expect(restored.seenGuides.contains('match3'), true);
       expect(restored.resume('sudoku')!.seconds, 17);
@@ -74,6 +78,8 @@ void main() {
       expect(empty.progress, isEmpty);
       expect(empty.favorites, isEmpty);
       expect(empty.seenGuides, isEmpty);
+      expect(empty.music.value, true);
+      expect(empty.soundInSilent.value, true);
       await empty.closeDatabase();
     },
   );

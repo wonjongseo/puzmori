@@ -49,6 +49,7 @@ class LivePuzzle extends Puzzle {
         break;
       case 'driving':
         meta = [1, 0];
+        _steerCar(1);
         break;
     }
     _render();
@@ -148,6 +149,17 @@ class LivePuzzle extends Puzzle {
         : '';
   }
 
+  void _steerCar(int lane) {
+    meta[0] = lane.clamp(0, cols - 1).toInt();
+    final bottom = (rows - 1) * cols;
+    for (var c = 0; c < cols; c++) {
+      if (b[bottom + c] == 2) b[bottom + c] = 0;
+    }
+    // An obstacle is never overwritten by the visual car marker.
+    final car = bottom + meta[0];
+    if (b[car] != 1) b[car] = 2;
+  }
+
   @override
   void move(int d) {
     if (ended) return;
@@ -160,7 +172,7 @@ class LivePuzzle extends Puzzle {
         break;
       case 'driving':
         if (d == 1 || d == 3) {
-          meta[0] = (meta[0] + (d == 1 ? 1 : -1)).clamp(0, cols - 1).toInt();
+          _steerCar(meta[0] + (d == 1 ? 1 : -1));
         }
         break;
       case 'brick_breaker':
@@ -191,7 +203,7 @@ class LivePuzzle extends Puzzle {
         _render();
         break;
       case 'driving':
-        meta[0] = i % cols;
+        _steerCar(i % cols);
         break;
       case 'reaction':
       case 'duel':
@@ -347,3 +359,4 @@ class LivePuzzle extends Puzzle {
     }
   }
 }
+

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:get/get.dart';
 
 import '../core/ads.dart';
@@ -9,6 +11,7 @@ import '../core/feedback.dart';
 import '../core/garden_art.dart';
 import '../core/store.dart';
 import '../core/text.dart';
+import 'board_swipe.dart';
 import 'engine.dart';
 import 'guide.dart';
 
@@ -60,11 +63,43 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
   bool celebrate = false;
   int tileEpoch = 0;
   final tileVersions = <int, int>{};
-  double swipeDelta = 0;
+  double? fruitAim;
+  bool _laneSoundPlayed = false;
+  Worker? _audioWorker;
+  bool _musicRequested = false;
+  bool _musicSilent = true;
+  void _syncMusic() {
+    if (!mounted) return;
+    final enabled = _canInteract && s.music.value;
+    if (!enabled) {
+      if (_musicRequested) {
+        _musicRequested = false;
+        unawaited(GameFeedback.stopMusic());
+      }
+      return;
+    }
+    final silent = s.soundInSilent.value;
+    if (_musicRequested && _musicSilent == silent) return;
+    _musicRequested = true;
+    _musicSilent = silent;
+    unawaited(GameFeedback.startMusic(arcade: p.info.live && p is! FruitPuzzle, playInSilent: silent));
+  }
+  bool get _laneControl => const {'brick_breaker', 'pinball', 'driving'}.contains(p.info.id);
+  bool get _canSwipe => p.directions || p is MatchPuzzle || p is SortPuzzle ||
+      p is FruitPuzzle || p.info.id == 'connect4';
+  bool get _canInteract => !paused && !busy && foreground && !p.ended && !ads.overlay.value;
+  String get _swipeHint => p is FruitPuzzle ? 'aimDrop'
+      : _laneControl ? 'dragLane'
+      : p is MatchPuzzle ? 'swipeTile'
+      : p is SortPuzzle ? 'dragSort'
+      : p is SlidePuzzle ? 'slideTile'
+      : p is EscapePuzzle ? 'dragBlock'
+      : p.info.id == 'connect4' ? 'dropDisc'
+      : 'flickAny';
 
   void _cue(GameCue cue) {
     if (!foreground || ads.overlay.value) return;
-    unawaited(GameFeedback.play(cue, sound: s.sound.value, haptic: s.haptic.value));
+    unawaited(GameFeedback.play(cue, sound: s.sound.value, haptic: s.haptic.value, playInSilent: s.soundInSilent.value));
   }
 
   void _burst(int delta, {bool win = false}) {
@@ -82,6 +117,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     session = widget.session;
     paused = p.info.live;
     WidgetsBinding.instance.addObserver(this);
+    _audioWorker = everAll([s.music, s.soundInSilent, ads.overlay], (_) {
+      if (ads.overlay.value) {
+        _musicRequested = false;
+        unawaited(GameFeedback.stop());
+      } else {
+        _syncMusic();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _syncMusic(); });
     watch.start();
     if (paused) watch.stop();
     timer = Timer.periodic(
@@ -101,13 +145,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     foreground = state == AppLifecycleState.resumed;
     if (!foreground) {
       watch.stop();
+      fruitAim = null;
+      _musicRequested = false;
       unawaited(GameFeedback.stop());
       if (!p.ended) {
         paused = true;
         _save();
       }
     }
-    if (mounted) setState(() {});
+    if (mounted) { setState(() {}); _syncMusic(); }
   }
 
   void _tick(Timer _) {
@@ -122,10 +168,20 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     final before = watch.elapsed.inSeconds;
     if (p.info.live || p.info.id == 'memory') {
       final oldScore = p.score;
+      final bounce = p.info.id == 'brick_breaker' || p.info.id == 'pinball';
+      final oldDx = bounce ? p.meta[2] : 0, oldDy = bounce ? p.meta[3] : 0;
+      final signal = p.info.id == 'reaction' || p.info.id == 'duel';
+      final oldSignal = signal ? p.meta[1] : 0;
       setState(() => p.tick());
       if (!p.ended && p.score > oldScore) {
-        _cue(GameCue.match);
-        _burst(p.score - oldScore);
+        if (p.info.id != 'driving' || p.score % 10 == 0) {
+          _cue(GameCue.match);
+          _burst(p.score - oldScore);
+        }
+      } else if (!p.ended && bounce && (oldDx != p.meta[2] || oldDy != p.meta[3])) {
+        _cue(GameCue.bounce);
+      } else if (!p.ended && signal && oldSignal == 0 && p.meta[1] == 1) {
+        _cue(GameCue.ready);
       }
       if (p.ended) {
         unawaited(_finish());
@@ -143,8 +199,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     if (!p.ended) unawaited(s.save(session));
   }
 
-  void _interact(VoidCallback fn, {GameCue? cue}) {
-    if (paused || busy || !foreground || p.ended || ads.overlay.value) return;
+  void _interact(VoidCallback fn, {GameCue? cue, bool feedback = true, bool save = true}) {
+    if (!_canInteract) return;
     final m = p.moves, score = p.score;
     setState(() {
       fn();
@@ -164,9 +220,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       return;
     }
     final delta = p.score - score;
-    _cue(cue ?? (delta > 0 ? GameCue.match : p.moves != m ? GameCue.move : GameCue.select));
+    if (feedback) _cue(delta > 0 ? GameCue.match : cue ?? (p.moves != m ? GameCue.move : GameCue.select));
     if (delta > 0) _burst(delta);
-    _save();
+    if (save) _save();
   }
 
   void _matchSwipe(int i, int direction) {
@@ -175,7 +231,153 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     _interact(() {
       p.selected = i;
       p.tap(j);
-    });
+    }, cue: GameCue.swipe);
+  }
+
+  int _boardIndex(Offset point, double cell) =>
+      (point.dy ~/ cell).clamp(0, p.rows - 1).toInt() * p.cols +
+      (point.dx ~/ cell).clamp(0, p.cols - 1).toInt();
+
+  void _dragLane(Offset point, double cell, {required bool first}) {
+    if (!_canInteract) return;
+    if (first) _laneSoundPlayed = false;
+    final column = (point.dx ~/ cell).clamp(0, p.cols - 1).toInt();
+    if (p.meta[0] == column) return;
+    // Real-time controls follow the finger. Only the first step plays a cue;
+    // do not enqueue a SQLite write for every pixel/column crossed.
+    _interact(() => p.tap(column), cue: GameCue.swipe, feedback: !_laneSoundPlayed, save: false);
+    _laneSoundPlayed = true;
+  }
+
+  void _directionMove(int direction) =>
+      _interact(() => p.move(direction), cue: GameCue.swipe);
+
+  void _boardFlick(Offset start, Offset end, int direction, double cell) {
+    if (!_canInteract) return;
+    final first = _boardIndex(start, cell), last = _boardIndex(end, cell);
+    final game = p;
+    if (_laneControl || game.info.id == 'snake') {
+      _save(); // already handled during the gesture
+    } else if (game is MatchPuzzle) {
+      _matchSwipe(first, direction);
+    } else if (game is SlidePuzzle) {
+      if (game.b[first] != 0 && game.step(first, direction) == game.b.indexOf(0)) {
+        _interact(() => game.tap(first), cue: GameCue.swipe);
+      }
+    } else if (game is EscapePuzzle) {
+      if (game.b[first] > 0) {
+        _interact(() { game.tap(first); game.move(direction); }, cue: GameCue.swipe);
+      }
+    } else if (game is SortPuzzle) {
+      if (first % game.cols != last % game.cols && game.b[(game.rows - 1) * game.cols + first % game.cols] != 0) {
+        _interact(() { game.selected = -1; game.tap(first); if (game.selected >= 0) game.tap(last); }, cue: GameCue.swipe);
+      }
+    } else if (game.info.id == 'connect4') {
+      if (direction == 2) _interact(() => game.tap(first), cue: GameCue.drop);
+    } else if (game.directions) {
+      _directionMove(direction);
+    }
+  }
+
+  Widget _swipeGrid(double cell, Widget child) {
+    final isSnake = p.info.id == 'snake';
+    if (!_canSwipe) return child;
+    final surface = BoardSwipeSurface(
+      key: const ValueKey('gesture-board'),
+      horizontalOnly: _laneControl || p is SortPuzzle,
+      onDrag: (start, end, first) {
+        if (_laneControl) {
+          _dragLane(end, cell, first: first);
+        } else if (isSnake && first) {
+          final direction = swipeDirection(end - start);
+          if (direction != null) _directionMove(direction);
+        }
+      },
+      onSwipe: (start, end, direction) => _boardFlick(start, end, direction, cell),
+      onCancel: () { if (_laneControl || isSnake) _save(); },
+      child: child,
+    );
+    if (!p.directions) return surface;
+    // Visible direction buttons are unnecessary. Keyboard and screen-reader
+    // custom actions retain an alternative to a physical swipe.
+    final keys = [LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowLeft];
+    final directions = _laneControl ? [1, 3] : [0, 1, 2, 3];
+    return CallbackShortcuts(
+      bindings: {for (final d in directions) SingleActivator(keys[d]): () => _directionMove(d)},
+      child: Focus(
+        autofocus: true,
+        child: Semantics(
+          label: t(_swipeHint),
+          customSemanticsActions: {
+            for (final d in directions)
+              CustomSemanticsAction(label: t(['moveUp','moveRight','moveDown','moveLeft'][d])): () => _directionMove(d),
+          },
+          child: surface,
+        ),
+      ),
+    );
+  }
+
+  Widget _numberBoard(NumberMerge game, double cell) {
+    Widget number(int index, int value, {double? x, double? y, double scale = 1}) {
+      final tone = NumberMerge.numberTone(value);
+      return Positioned(
+        left: (x ?? (index % game.cols).toDouble()) * cell,
+        top: (y ?? (index ~/ game.cols).toDouble()) * cell,
+        width: cell, height: cell,
+        child: Transform.scale(
+          scale: scale,
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: _tones[tone],
+              borderRadius: BorderRadius.circular(math.min(14, cell * .18)),
+              border: Border.all(color: Colors.white.withValues(alpha: value == 0 ? .05 : .16)),
+              boxShadow: value == 0 ? null : [const BoxShadow(color: Color(0x25000000), offset: Offset(0, 2), blurRadius: 3)],
+            ),
+            child: value == 0 ? null : Center(
+              child: FittedBox(fit: BoxFit.scaleDown,
+                child: Text('$value', style: TextStyle(
+                  color: tone == 7 ? Colors.white : const Color(0xff183228),
+                  fontSize: cell * (value >= 1000 ? .38 : .48),
+                  fontWeight: FontWeight.w900,
+                )),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final motion = game.lastMotion;
+    final animate = !MediaQuery.disableAnimationsOf(context) &&
+        motion.isNotEmpty && game.motionMove == game.moves;
+    final merged = <int, int>{};
+    for (final m in motion) { merged[m.to] = (merged[m.to] ?? 0) + 1; }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey((game, game.motionRevision, animate)),
+      tween: Tween(begin: animate ? 0.0 : 1.0, end: 1.0),
+      duration: animate ? const Duration(milliseconds: 175) : Duration.zero,
+      builder: (context, progress, _) {
+        final slide = Curves.easeOutCubic.transform((progress / .78).clamp(0.0,1.0).toDouble());
+        final pop = ((progress - .78) / .22).clamp(0.0,1.0).toDouble();
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          for (var i = 0; i < game.size; i++) number(i, 0),
+          if (animate && progress < .78)
+            for (final m in motion)
+              number(m.from, m.value,
+                x: (m.from % game.cols).toDouble() + ((m.to % game.cols) - (m.from % game.cols)) * slide,
+                y: (m.from ~/ game.cols).toDouble() + ((m.to ~/ game.cols) - (m.from ~/ game.cols)) * slide)
+          else
+            for (var i = 0; i < game.size; i++)
+              if (game.b[i] != 0)
+                number(i, game.b[i], scale: animate
+                    ? i == game.lastSpawned ? .28 + .72 * pop
+                    : (merged[i] ?? 0) > 1 ? 1 + .10 * math.sin(pop * math.pi) : 1
+                    : 1),
+        ]);
+      },
+    );
   }
 
   Future<void> _finish() async {
@@ -183,6 +385,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     recorded = true;
     watch.stop();
     if (mounted) setState(() => busy = true);
+    _syncMusic();
     final xp = await s.finish(session);
     ads.recordRound();
     if (!mounted) return;
@@ -197,14 +400,17 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
 
   void _togglePause() {
     if (p.ended || busy) return;
-    setState(() => paused = !paused);
+    setState(() { paused = !paused; fruitAim = null; });
     if (paused) {
       watch.stop();
+      _musicRequested = false;
       unawaited(GameFeedback.stop());
       _save();
     } else {
       watch.start();
+      _cue(GameCue.ready);
     }
+    _syncMusic();
   }
 
   Future<void> _help() async {
@@ -223,6 +429,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
         _message(t('noAd'));
         return;
       }
+      setState(() => busy = true);
+      watch.stop();
+      _syncMusic();
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -239,13 +448,18 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
           ],
         ),
       );
-      if (confirmed != true || !mounted || p.ended) return;
-      setState(() => busy = true);
-      watch.stop();
+      if (!mounted) return;
+      if (confirmed != true || p.ended) {
+        setState(() => busy = false);
+        if (!paused && foreground) watch.start();
+        _syncMusic();
+        return;
+      }
       final rewarded = await ads.reward();
       if (!mounted) return;
       setState(() => busy = false);
       if (!paused && foreground) watch.start();
+      _syncMusic();
       if (!rewarded) {
         _message(t('noAd'));
         return;
@@ -296,6 +510,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       }
     }
     setState(() => busy = true);
+    _syncMusic();
     if (finished) await ads.transition();
     if (!mounted) return;
     final next = s.start(
@@ -304,6 +519,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       difficulty: session.difficulty,
     );
     effects.reset();
+    fruitAim = null;
     tileVersions.clear();
     setState(() {
       session = next;
@@ -322,6 +538,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
         watch.start();
       }
     });
+    _syncMusic();
     _save();
   }
 
@@ -329,6 +546,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     if (busy) return;
     setState(() => busy = true);
     watch.stop();
+    _musicRequested = false;
+    unawaited(GameFeedback.stop());
     if (p.ended) {
       await ads.transition();
     } else {
@@ -340,6 +559,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
   @override
   void dispose() {
     timer?.cancel();
+    _audioWorker?.dispose();
     effects.dispose();
     unawaited(GameFeedback.stop());
     watch.stop();
@@ -586,7 +806,19 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                       ),
                       const SizedBox(height: 14),
                       if (!p.ended) ...[
-                        if (p.directions) _arrows(),
+                        if (_canSwipe)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.swipe_rounded, color: color.primary, size: 23),
+                                const SizedBox(width: 8),
+                                Flexible(child: Text(t(_swipeHint), textAlign: TextAlign.center,
+                                  style: TextStyle(color: color.primary, fontWeight: FontWeight.w700))),
+                              ],
+                            ),
+                          ),
                         if (p.numbered)
                           Wrap(
                             spacing: 6,
@@ -712,18 +944,31 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       aspectRatio: FruitPuzzle.fieldWidth / FruitPuzzle.fieldHeight,
       child: LayoutBuilder(
         builder: (context, c) {
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _interact(
-              () => fruitGame.drop(d.localPosition.dx / c.maxWidth),
-            ),
-            child: Semantics(
-              label: fruitGame.info.help(s.language.value),
-              child: CustomPaint(
-                painter: _FruitPainter(
-                  List.of(fruitGame.aux),
-                  fruitGame.meta[1],
-                  fruitGame.meta[2],
+          void drop(Offset point) {
+            if (fruitAim != null) setState(() => fruitAim = null);
+            if (fruitGame.meta[1] > 0) return;
+            _interact(() => fruitGame.drop((point.dx / c.maxWidth).clamp(0.0,1.0).toDouble()), cue: GameCue.drop);
+          }
+          return BoardSwipeSurface(
+            key: const ValueKey('gesture-board'),
+            onDrag: (_, end, _) {
+              if (_canInteract) setState(() => fruitAim = (end.dx / c.maxWidth).clamp(0.0,1.0).toDouble());
+            },
+            onSwipe: (_, end, _) => drop(end),
+            onCancel: () { if (fruitAim != null && mounted) setState(() => fruitAim = null); },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => drop(d.localPosition),
+              child: Semantics(
+                label: fruitGame.info.help(s.language.value),
+                child: CustomPaint(
+                  painter: _FruitPainter(
+                    List.of(fruitGame.aux),
+                    fruitGame.meta[1],
+                    fruitGame.meta[2],
+                    aim: fruitAim,
+                    nextKind: fruitGame.meta[0],
+                  ),
                 ),
               ),
             ),
@@ -829,29 +1074,19 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                 SizedBox(
                   width: width,
                   height: height,
-                  child: GestureDetector(
-                    onHorizontalDragEnd: p.directions
-                        ? (d) => _interact(
-                            () => p.move(d.primaryVelocity! >= 0 ? 1 : 3),
-                          )
-                        : null,
-                    onVerticalDragEnd: p.directions
-                        ? (d) => _interact(
-                            () => p.move(d.primaryVelocity! >= 0 ? 2 : 0),
-                          )
-                        : null,
-                    child: RepaintBoundary(
-                      child: GridView.builder(
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: p.size,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: p.cols,
-                        ),
-                        itemBuilder: (c, i) => _tile(i, cell),
-                      ),
-                    ),
-                  ),
+                  child: _swipeGrid(cell, RepaintBoundary(
+                    child: p is NumberMerge
+                        ? _numberBoard(p as NumberMerge, cell)
+                        : GridView.builder(
+                            padding: EdgeInsets.zero,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: p.size,
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: p.cols,
+                            ),
+                            itemBuilder: (c, i) => _tile(i, cell),
+                          ),
+                  )),
                 ),
               ],
             ),
@@ -940,25 +1175,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       button: true,
       selected: selected,
       label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label',
-      child: GestureDetector(
-        onHorizontalDragStart: match ? (_) => swipeDelta = 0 : null,
-        onHorizontalDragUpdate: match ? (d) => swipeDelta += d.delta.dx : null,
-        onHorizontalDragEnd: match ? (d) {
-          final delta = swipeDelta.abs() > 5 ? swipeDelta : (d.primaryVelocity ?? 0);
-          if (delta.abs() > 5) _matchSwipe(i, delta > 0 ? 1 : 3);
-        } : null,
-        onVerticalDragStart: match ? (_) => swipeDelta = 0 : null,
-        onVerticalDragUpdate: match ? (d) => swipeDelta += d.delta.dy : null,
-        onVerticalDragEnd: match ? (d) {
-          final delta = swipeDelta.abs() > 5 ? swipeDelta : (d.primaryVelocity ?? 0);
-          if (delta.abs() > 5) _matchSwipe(i, delta > 0 ? 2 : 0);
-        } : null,
-        child: InkWell(
-          onTap: () => _interact(() => p.tap(i)),
-          onLongPress: () => _interact(() => p.hold(i)),
-          borderRadius: BorderRadius.circular(8),
-          child: tile,
-        ),
+      child: InkWell(
+        onTap: () => _interact(() => p.tap(i)),
+        onLongPress: () => _interact(() => p.hold(i)),
+        borderRadius: BorderRadius.circular(8),
+        child: tile,
       ),
     );
   }
@@ -974,14 +1195,6 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       onPressed: paused || busy ? null : onTap,
       child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
     ),
-  );
-  Widget _arrows() => Wrap(
-    spacing: 9,
-    alignment: WrapAlignment.center,
-    children: [
-      for (var d = 0; d < 4; d++)
-        _key(['↑', '→', '↓', '←'][d], () => _interact(() => p.move(d))),
-    ],
   );
   Widget _result() => Card(
     child: Padding(
@@ -1037,9 +1250,10 @@ class _HexClipper extends CustomClipper<Path> {
 }
 
 class _FruitPainter extends CustomPainter {
-  _FruitPainter(this.bodies, this.cooldown, this.danger);
+  _FruitPainter(this.bodies, this.cooldown, this.danger, {this.aim, required this.nextKind});
   final List<int> bodies;
-  final int cooldown, danger;
+  final int cooldown, danger, nextKind;
+  final double? aim;
   @override
   void paint(Canvas canvas, Size size) {
     final scale = size.width / FruitPuzzle.fieldWidth;
@@ -1054,6 +1268,15 @@ class _FruitPainter extends CustomPainter {
       ..strokeWidth = 1.4;
     for (var x = 10.0; x < size.width - 10; x += 13) {
       canvas.drawLine(Offset(x, 160 * scale), Offset(x + 6, 160 * scale), line);
+    }
+    if (aim != null) {
+      final radius = FruitPuzzle.radius(nextKind) * scale;
+      final x = (aim! * size.width).clamp(radius, size.width - radius).toDouble();
+      final guide = Paint()..color = const Color(0x99ffffff)..strokeWidth = 1.5;
+      for (var y = radius * 2; y < size.height - 8; y += 14) {
+        canvas.drawLine(Offset(x, y), Offset(x, y + 6), guide);
+      }
+      drawGardenFriend(canvas, Offset(x, radius + 4), radius * .8, nextKind - 1);
     }
     for (var i = 0; i < bodies.length; i += 5) {
       final kind = bodies[i], r = FruitPuzzle.radius(kind) * scale;

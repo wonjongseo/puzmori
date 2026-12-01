@@ -3,10 +3,14 @@ package com.wonjongseo.puzmori
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaDataSource
+import android.media.MediaPlayer
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.HapticFeedbackConstants
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,13 +18,28 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val playing = mutableListOf<AudioTrack>()
+    private var musicPlayer: MediaPlayer? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/feedback")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "stop" -> { stopSounds(); result.success(null) }
+                    "stopMusic" -> { stopMusic(); result.success(null) }
+                    "stopEffects" -> { stopEffects(); result.success(null) }
+                    "startMusic" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (bytes == null) result.error("music_data", "Missing music asset", null)
+                        else try {
+                            startMusic(bytes)
+                            result.success(null)
+                        } catch (e: Exception) {
+                            stopMusic()
+                            result.error("audio_error", e.message, null)
+                        }
+                    }
                     "play" -> {
                         val cue = call.argument<String>("cue") ?: "select"
                         if (call.argument<Boolean>("haptic") == true) {
@@ -29,13 +48,17 @@ class MainActivity : FlutterActivity() {
                                     HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
                                 "loss" -> if (Build.VERSION.SDK_INT >= 30)
                                     HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-                                "move", "hint" -> HapticFeedbackConstants.VIRTUAL_KEY
+                                "move", "hint", "swipe", "drop", "bounce", "ready" -> HapticFeedbackConstants.VIRTUAL_KEY
                                 else -> HapticFeedbackConstants.CLOCK_TICK
                             }
                             window.decorView.performHapticFeedback(kind)
                         }
-                        call.argument<ByteArray>("sound")?.let { playSound(it) }
-                        result.success(null)
+                        try {
+                            call.argument<ByteArray>("sound")?.let { playSound(it) }
+                            result.success(null)
+                        } catch (e: Exception) {
+                            result.error("audio_error", e.message, null)
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -58,15 +81,21 @@ class MainActivity : FlutterActivity() {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .setBufferSizeInBytes(length).build()
             track = audio
-            if (audio.write(wav, 44, length) != length) {
-                audio.release()
-                return
+            val pcm = ShortArray(length / 2) { i ->
+                val low = wav[44 + i * 2].toInt() and 0xff
+                val high = wav[45 + i * 2].toInt() shl 8
+                (high or low).toShort()
             }
+            if (audio.write(pcm, 0, pcm.size) != pcm.size) {
+                throw IllegalStateException("Could not write game audio")
+            }
+            audio.setVolume(0.92f)
             audio.play()
             playing.add(audio)
             handler.postDelayed({ release(audio) }, length * 1000L / 44100L + 150L)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             track?.release()
+            throw e
         }
     }
 
@@ -77,9 +106,52 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun stopSounds() {
+    private fun startMusic(bytes: ByteArray) {
+        stopMusic()
+        val player = MediaPlayer()
+        musicPlayer = player
+        // MediaDataSource supports the project's API 23+ baseline. No temp
+        // file, storage permission or additional dependency is necessary.
+        player.setDataSource(object : MediaDataSource() {
+            override fun getSize(): Long = bytes.size.toLong()
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (position >= bytes.size || position < 0) return -1
+                val amount = minOf(size, bytes.size - position.toInt())
+                System.arraycopy(bytes, position.toInt(), buffer, offset, amount)
+                return amount
+            }
+            override fun close() {}
+        })
+        player.setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+        player.isLooping = true
+        player.setVolume(0.40f, 0.40f)
+        player.setOnPreparedListener { prepared ->
+            if (musicPlayer === prepared && !isFinishing) prepared.start()
+        }
+        player.setOnErrorListener { failed, what, extra ->
+            Log.w("PuzmoriAudio", "Music playback error: $what/$extra")
+            if (musicPlayer === failed) stopMusic()
+            true
+        }
+        player.prepareAsync()
+    }
+
+    private fun stopMusic() {
+        val player = musicPlayer
+        musicPlayer = null
+        player?.release()
+    }
+
+    private fun stopEffects() {
         handler.removeCallbacksAndMessages(null)
         playing.toList().forEach { release(it) }
+    }
+
+    private fun stopSounds() {
+        stopMusic()
+        stopEffects()
     }
 
     override fun onPause() {
