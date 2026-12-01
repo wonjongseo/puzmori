@@ -1,0 +1,250 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:get/get.dart';
+
+class Ads extends GetxController {
+  static const production = bool.fromEnvironment('ADMOB_PRODUCTION_ENABLED');
+  static const overrideTest = bool.fromEnvironment('ADMOB_TEST_MODE');
+  static const enabledForAds = bool.fromEnvironment(
+    'ADMOB_ENABLED',
+    defaultValue: true,
+  );
+  bool get testMode => kDebugMode || overrideTest;
+  bool get supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  bool get ios => defaultTargetPlatform == TargetPlatform.iOS;
+  static const _prefix = 'ca-app-pub-3940256099942544/';
+  String get bannerId => testMode
+      ? '$_prefix${ios ? '2934735716' : '6300978111'}'
+      : ios
+      ? const String.fromEnvironment('ADMOB_IOS_BANNER')
+      : const String.fromEnvironment('ADMOB_ANDROID_BANNER');
+  String get interstitialId => testMode
+      ? '$_prefix${ios ? '4411468910' : '1033173712'}'
+      : ios
+      ? const String.fromEnvironment('ADMOB_IOS_INTERSTITIAL')
+      : const String.fromEnvironment('ADMOB_ANDROID_INTERSTITIAL');
+  String get rewardedId => testMode
+      ? '$_prefix${ios ? '1712485313' : '5224354917'}'
+      : ios
+      ? const String.fromEnvironment('ADMOB_IOS_REWARDED')
+      : const String.fromEnvironment('ADMOB_ANDROID_REWARDED');
+  final allowed = false.obs,
+      rewardReady = false.obs,
+      privacyRequired = false.obs;
+  final overlay = false.obs;
+  InterstitialAd? _interstitial;
+  RewardedAd? _rewarded;
+  bool _initialized = false, _loadingI = false, _loadingR = false;
+  int _rounds = 0;
+  DateTime _last = DateTime.now();
+  bool _valid(String id) =>
+      RegExp(r'^ca-app-pub-\d+/\d+$').hasMatch(id) &&
+      (testMode || !id.startsWith(_prefix));
+  Future<void> initialize() async {
+    if (!supported ||
+        !enabledForAds ||
+        (!testMode && !production) ||
+        ![bannerId, interstitialId, rewardedId].every(_valid)) {
+      return;
+    }
+    try {
+      // Only request ads after UMP has reported permission. Sample mode also uses UMP.
+      final c = Completer<void>();
+      ConsentInformation.instance.requestConsentInfoUpdate(
+        ConsentRequestParameters(),
+        () {
+          ConsentForm.loadAndShowConsentFormIfRequired((error) {
+            if (!c.isCompleted) c.complete();
+          });
+        },
+        (error) {
+          if (!c.isCompleted) c.complete();
+        },
+      );
+      await c.future.timeout(const Duration(seconds: 25));
+      await _updateConsent();
+    } catch (_) {
+      allowed.value = false;
+    }
+  }
+
+  Future<void> _updateConsent() async {
+    try {
+      privacyRequired.value =
+          await ConsentInformation.instance
+              .getPrivacyOptionsRequirementStatus() ==
+          PrivacyOptionsRequirementStatus.required;
+      if (!await ConsentInformation.instance.canRequestAds()) {
+        allowed.value = false;
+        _disposeAds();
+        return;
+      }
+      if (!_initialized) {
+        await MobileAds.instance.initialize();
+        _initialized = true;
+      }
+      allowed.value = true;
+      _load();
+    } catch (_) {
+      allowed.value = false;
+      _disposeAds();
+    }
+  }
+
+  Future<void> privacy() async {
+    if (!supported) return;
+    final c = Completer<void>();
+    allowed.value = false;
+    _disposeAds();
+    try {
+      ConsentForm.showPrivacyOptionsForm((error) {
+        if (!c.isCompleted) c.complete();
+      });
+      await c.future.timeout(const Duration(seconds: 25));
+      await _updateConsent();
+    } catch (_) {}
+  }
+
+  void _load() {
+    if (!allowed.value) return;
+    if (_interstitial == null && !_loadingI) {
+      _loadingI = true;
+      unawaited(
+        InterstitialAd.load(
+          adUnitId: interstitialId,
+          request: const AdRequest(),
+          adLoadCallback: InterstitialAdLoadCallback(
+            onAdLoaded: (ad) {
+              _loadingI = false;
+              if (allowed.value) {
+                _interstitial = ad;
+              } else {
+                ad.dispose();
+              }
+            },
+            onAdFailedToLoad: (_) {
+              _loadingI = false;
+            },
+          ),
+        ),
+      );
+    }
+    if (_rewarded == null && !_loadingR) {
+      _loadingR = true;
+      unawaited(
+        RewardedAd.load(
+          adUnitId: rewardedId,
+          request: const AdRequest(),
+          rewardedAdLoadCallback: RewardedAdLoadCallback(
+            onAdLoaded: (ad) {
+              _loadingR = false;
+              if (allowed.value) {
+                _rewarded = ad;
+                rewardReady.value = true;
+              } else {
+                ad.dispose();
+              }
+            },
+            onAdFailedToLoad: (_) {
+              _loadingR = false;
+            },
+          ),
+        ),
+      );
+    }
+  }
+
+  void recordRound() {
+    _rounds++;
+    _load();
+  }
+
+  Future<void> transition() async {
+    if (!allowed.value ||
+        overlay.value ||
+        _rounds < 3 ||
+        DateTime.now().difference(_last) < const Duration(minutes: 5)) {
+      _load();
+      return;
+    }
+    final ad = _interstitial;
+    if (ad == null) {
+      _load();
+      return;
+    }
+    _interstitial = null;
+    final c = Completer<void>();
+    overlay.value = true;
+    void finish() {
+      ad.dispose();
+      overlay.value = false;
+      if (!c.isCompleted) c.complete();
+      _load();
+    }
+
+    ad.fullScreenContentCallback = FullScreenContentCallback<InterstitialAd>(
+      onAdShowedFullScreenContent: (_) {
+        _rounds = 0;
+        _last = DateTime.now();
+      },
+      onAdDismissedFullScreenContent: (_) => finish(),
+      onAdFailedToShowFullScreenContent: (_, _) => finish(),
+    );
+    try {
+      await ad.show();
+      await c.future;
+    } catch (_) {
+      finish();
+    }
+  }
+
+  Future<bool> reward() async {
+    final ad = _rewarded;
+    if (!allowed.value || ad == null || overlay.value) {
+      _load();
+      return false;
+    }
+    _rewarded = null;
+    rewardReady.value = false;
+    overlay.value = true;
+    final c = Completer<bool>();
+    var earned = false;
+    void finish() {
+      ad.dispose();
+      overlay.value = false;
+      if (!c.isCompleted) c.complete(earned);
+      _load();
+    }
+
+    ad.fullScreenContentCallback = FullScreenContentCallback<RewardedAd>(
+      onAdDismissedFullScreenContent: (_) => finish(),
+      onAdFailedToShowFullScreenContent: (_, _) => finish(),
+    );
+    try {
+      await ad.show(onUserEarnedReward: (_, _) => earned = true);
+      return await c.future;
+    } catch (_) {
+      finish();
+      return false;
+    }
+  }
+
+  void _disposeAds() {
+    _interstitial?.dispose();
+    _rewarded?.dispose();
+    _interstitial = null;
+    _rewarded = null;
+    rewardReady.value = false;
+  }
+
+  @override
+  void onClose() {
+    _disposeAds();
+    super.onClose();
+  }
+}

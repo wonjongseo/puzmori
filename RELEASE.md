@@ -1,0 +1,82 @@
+# Puzmori 출시 준비
+
+## 재현 가능한 검증
+- Flutter 3.50.1 / Dart 3.14.0 기준: pub get, analyze 및 test(70개) 성공.
+- GitHub Actions의 Android debug APK, iOS unsigned debug 빌드 확인 필요.
+- 로컬 Android SDK / Xcode가 있는 환경에서 실행:
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run --dart-define=ADMOB_TEST_MODE=true
+flutter build apk --debug --dart-define=ADMOB_TEST_MODE=true
+# macOS + Xcode에서
+flutter build ios --debug --no-codesign --dart-define=ADMOB_TEST_MODE=true
+```
+
+CI Linux SQLite 테스트는 libsqlite3.so.0를 사용한다. Windows 테스트에는 별도 SQLite 환경이 필요할 수 있다.
+
+## AdMob
+- 디버그: 샘플 광고 단위, Release에서 테스트하려면 `--dart-define=ADMOB_TEST_MODE=true`.
+- 운영 광고 없는 빌드: `--dart-define=ADMOB_ENABLED=false`.
+- 실제 광고: `ADMOB_PRODUCTION_ENABLED=true`와 3개 광고 단위가 모두 유효할 때만 요청한다. 샘플 광고 단위는 운영에서 거부하며 UMP canRequestAds를 확인한다.
+- AdMob 계정에서 Android/iOS 각각 앱/배너/전면/보상 단위를 생성한다. Native App ID는 물결표(~), 광고 단위 ID는 슬래시(/)를 포함한다.
+- Android: 로컬의 `android/gradle.properties` 또는 사용자 Gradle 설정 파일에 `admobAppId=실제_ANDROID_APP_ID`를 설정한다. 기본값은 Google 샘플 앱 ID이다.
+- iOS: `ios/Runner/Info.plist`의 GADApplicationIdentifier를 실제 iOS 앱 ID로 교체한다. 현재 샘플 앱 ID다.
+- 실제 운영 빌드 예시 (아래 값은 **자리표시자**, 실제 광고 단위로 교체해야 한다):
+
+```bash
+flutter build appbundle --release \
+  --dart-define=ADMOB_PRODUCTION_ENABLED=true \
+  --dart-define=ADMOB_ANDROID_BANNER=YOUR_ANDROID_BANNER_UNIT_ID \
+  --dart-define=ADMOB_ANDROID_INTERSTITIAL=YOUR_ANDROID_INTERSTITIAL_UNIT_ID \
+  --dart-define=ADMOB_ANDROID_REWARDED=YOUR_ANDROID_REWARDED_UNIT_ID
+# macOS / Xcode / Apple 서명 준비 이후
+flutter build ipa --release \
+  --dart-define=ADMOB_PRODUCTION_ENABLED=true \
+  --dart-define=ADMOB_IOS_BANNER=YOUR_IOS_BANNER_UNIT_ID \
+  --dart-define=ADMOB_IOS_INTERSTITIAL=YOUR_IOS_INTERSTITIAL_UNIT_ID \
+  --dart-define=ADMOB_IOS_REWARDED=YOUR_IOS_REWARDED_UNIT_ID
+```
+
+- UMP: AdMob Privacy & messaging에서 적용 지역 메시지 설정·게시. EEA/UK/스위스 등 대상 지역 테스트, SDK 요구 개인정보 옵션 제공 확인.
+- Google 테스트 기기로 로드/닫기/실패/보상 완료, 광고 빈도 제한, 인터넷 끊김, 앱 배경 복귀, 언어 변경을 검증한다. 직접 운영 광고를 클릭하지 않는다.
+- iOS SDK의 SKAdNetwork 목록 및 ATT 정책(추적을 하지 않는 경우 ATT를 무조건 요구하지 않음), 실제 광고 데이터 공개 요건 확인.
+- 앱-ads.txt 인증, 실제 스토어 연결 및 AdMob 앱 심사 상태 확인.
+- 광고 기능/정책 공식 출처: https://developers.google.com/admob/flutter/quick-start
+  https://developers.google.com/admob/flutter/privacy
+  https://developers.google.com/admob/flutter/test-ads
+
+## Android 서명
+1. Play Console 앱을 생성하기 전에 식별자 `com.wonjongseo.puzmori`가 실제 소유자의 고유 ID인지 확인한다. 출시 후 변경하면 기존 앱 업데이트가 아닌 별도 앱이 된다.
+2. 실제 Android 업로드 키를 안전한 로컬에 생성한다. `android/key.properties.example`을 `android/key.properties`로 복사해 경로/비밀번호를 로컬에 입력한다.
+3. Gradle release signing이 해당 키를 사용하는지 확인한다. 키 파일이 없으면 로컬 테스트를 위해 debug signing으로 대체되며 Play 배포에는 부적절하다.
+4. 서명된 .aab를 내부 테스트 트랙에 먼저 배포한다. keystore와 비밀번호는 절대 Git에 올리지 않는다.
+5. Play App Signing, 데이터 보안, 광고 포함, 타깃 연령 및 콘텐츠 등급, 개인정보 처리방침, 스토어 목록 확인.
+
+## iOS 서명
+1. Xcode에서 실제 Apple Developer 팀 선택, Bundle ID 등록.
+2. CocoaPods 또는 사용 SDK의 Flutter 연동, 최소 지원 iOS, 최신 Xcode 정책에 맞게 빌드 검증.
+3. Release archive, TestFlight 내부 테스트, App Store Connect 연령 등급·개인정보·광고 관련 항목 입력.
+4. AppIcon과 세로/가로 iPhone/iPad 화면, UMP 및 추적 선택 확인.
+5. 실제 심사 제출/출시는 계정 소유자 인증과 승인 이후 진행.
+
+## 개인정보 처리방침 준비 (게시 전 검토·수정)
+- 앱 핵심 게임은 회원가입 없이 실행하며, 게임 진행·선호 설정·점수·XP는 SQLite로 기기에 저장한다.
+- 광고 기능을 켜면 Google Mobile Ads 및 UMP SDK가 광고 제공·측정·동의 처리를 위해 정보를 처리할 수 있다. 실제 수집 항목/처리 목적/국가/보존기간은 사용한 SDK, AdMob 설정, 실제 빌드에 따라 검토한다.
+- 게임 내부 설정의 초기화로 로컬 게임 진행과 기록을 삭제할 수 있다. 광고 동의는 별도 개인정보 선택 항목에서 관리한다.
+- 게시용 문서에는 실제 개발자/사업자 이름, 연락처, 적용 정책, Google 광고 관련 정보, 연령 타깃 등을 정확히 반영한다.
+- 정책 안내: https://policies.google.com/privacy 및 https://policies.google.com/technologies/ads
+- 스토어 제출 전 실제 접근 가능한 개인정보 처리방침 URL을 게시하고 앱/스토어에 연결한다. 이 문서는 법률 자문이나 배포용 최종 정책이 아니다.
+
+## QA 출시 게이트
+- [x] Flutter/Dart 정적 분석
+- [x] 50개 규칙 엔진 생성/랜덤 입력/저장 복구
+- [x] 50개 화면 360×720 렌더링 위젯 테스트
+- [x] 실제 SQLite 재실행 복구/중복 XP 테스트
+- [ ] Android APK/AAB 및 iOS 실기기/서명된 IPA
+- [ ] 각 게임의 인터랙션/승패/레벨 다양성 및 60fps 실기기 QA
+- [ ] 모든 언어의 폰트/레이아웃 및 접근성 QA
+- [ ] 실제 광고 테스트/운영 구성/동의 정책/권한
+- [ ] 개인정보 문서 URL, 스토어 이미지, 등급, 심사, 출시

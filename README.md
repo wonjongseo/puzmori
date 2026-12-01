@@ -1,15 +1,24 @@
 # Puzmori
 
-A world of little challenges.
+**A little play, every day.** — 50 original offline puzzle and mini-game modes for Android and iOS.
 
-Flutter 기반의 iOS/Android 오프라인 퍼즐·미니게임 컬렉션. 초기 10종을 목표로 하고 50종 이상으로 확장한다.
+- Flutter + GetX, SQLite local progress, English / 한국어 / 日本語
+- Daily challenges, XP, palette collection, favorites, offline gameplay and local two-player games
+- Optional Google AdMob monetization; development uses Google test ads
 
-- [제품 및 개발 사양 (SPEC.md)](SPEC.md)
-- [프로젝트 작업 지침 (AGENTS.md)](AGENTS.md)
+## Run
 
-현재 기본 Flutter 프로젝트가 생성되어 있으며 실제 게임 및 공통 시스템 구현 전이다.
+Tested with Flutter 3.50.1 (Dart 3.14.0). Use a configured Android/iOS device.
 
 ```bash
 flutter pub get
-flutter run
+flutter run --dart-define=ADMOB_TEST_MODE=true
+flutter analyze
+flutter test
 ```
+
+- [제품 사양 / SPEC](SPEC.md)
+- [운영 광고·서명·배포 체크리스트](RELEASE.md)
+- [개발 협업 규칙](AGENTS.md)
+
+This development build implements all 50 game entries. Native device validation and store submission are not yet complete. See the specification for simplified game modes and remaining quality checks.
