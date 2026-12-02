@@ -25,12 +25,39 @@ internal class LanChannel(private val activity: Activity, messenger: BinaryMesse
     private val resolved = mutableMapOf<String, String>()
     private var resolving = false
     private var generation = 0
+    private var permissionResult: MethodChannel.Result? = null
+    private val localPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+
+    private fun needsPermission() = Build.VERSION.SDK_INT >= 37 &&
+        activity.applicationInfo.targetSdkVersion >= 37 &&
+        activity.checkSelfPermission(localPermission) != PackageManager.PERMISSION_GRANTED
+
+    private fun authorize(result: MethodChannel.Result) {
+        if (!needsPermission()) { result.success(null); return }
+        if (permissionResult != null) { result.error("busy", "Permission request active", null); return }
+        permissionResult = result
+        try {
+            activity.requestPermissions(arrayOf(localPermission), 7525)
+        } catch (e: Exception) {
+            permissionResult = null
+            result.error("permission", e.message, null)
+        }
+    }
+
+    fun onPermissions(request: Int, grants: IntArray) {
+        if (request != 7525) return
+        val result = permissionResult
+        permissionResult = null
+        if (grants.isNotEmpty() && !needsPermission()) result?.success(null)
+        else result?.error("permission", "Local network access denied", null)
+    }
     private fun event(method: String, args: Map<String, Any>) = activity.runOnUiThread { channel.invokeMethod(method, args) }
 
     init {
         channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "authorize" -> authorize(result)
                     "advertise" -> {
                         stop()
                         val listener = object : NsdManager.RegistrationListener {
@@ -61,7 +88,10 @@ internal class LanChannel(private val activity: Activity, messenger: BinaryMesse
                             override fun onServiceLost(service: NsdServiceInfo) {
                                 activity.runOnUiThread {
                                     if(current!=generation)return@runOnUiThread
-                                    queue.removeIf { it.serviceName == service.serviceName }
+                                    val iterator = queue.iterator()
+                                    while (iterator.hasNext()) {
+                                        if (iterator.next().serviceName == service.serviceName) iterator.remove()
+                                    }
                                     resolved.remove(service.serviceName)?.let {event("lost",mapOf("id" to it))}
                                 }
                             }
@@ -102,6 +132,8 @@ internal class LanChannel(private val activity: Activity, messenger: BinaryMesse
         } catch (_: Exception) { resolving=false;resolveNext(current) }
     }
     fun stop() {
+        permissionResult?.error("closed", "Permission request canceled", null)
+        permissionResult = null
         generation++
         registration?.let { try { nsd.unregisterService(it) } catch (_: Exception) {} }
         discovery?.let { try { nsd.stopServiceDiscovery(it) } catch (_: Exception) {} }
@@ -144,9 +176,12 @@ internal class NearbyChannel(private val activity: Activity, messenger: BinaryMe
     private fun permissions(): List<String> = buildList {
         if(Build.VERSION.SDK_INT>=31){
             add(Manifest.permission.BLUETOOTH_SCAN);add(Manifest.permission.BLUETOOTH_ADVERTISE);add(Manifest.permission.BLUETOOTH_CONNECT)
-        } else add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if(Build.VERSION.SDK_INT>=33)add("android.permission.NEARBY_WIFI_DEVICES")
-        else if(Build.VERSION.SDK_INT>=31)add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        if(Build.VERSION.SDK_INT>=33) add("android.permission.NEARBY_WIFI_DEVICES")
+        else {
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if(Build.VERSION.SDK_INT>=29) add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
         if(Build.VERSION.SDK_INT>=37 && activity.applicationInfo.targetSdkVersion>=37)add("android.permission.ACCESS_LOCAL_NETWORK")
     }
     private fun requirePermissions(result:MethodChannel.Result, run:()->Unit) {
@@ -154,12 +189,20 @@ internal class NearbyChannel(private val activity: Activity, messenger: BinaryMe
         if(missing.isEmpty()){run();return}
         if(permissionResult!=null){result.error("busy","Permission request already active",null);return}
         permissionResult=result;permissionAction=run
-        activity.requestPermissions(missing.toTypedArray(),7524)
+        // Android 12 requires coarse and fine to be requested together.
+        val request = if (missing.contains(Manifest.permission.ACCESS_FINE_LOCATION))
+            (missing + Manifest.permission.ACCESS_COARSE_LOCATION).distinct() else missing
+        try {
+            activity.requestPermissions(request.toTypedArray(),7524)
+        } catch (e: Exception) {
+            permissionResult=null;permissionAction=null
+            result.error("permission",e.message,null)
+        }
     }
     fun onPermissions(request:Int,grants:IntArray){
         if(request!=7524)return
         val run=permissionAction;val result=permissionResult;permissionAction=null;permissionResult=null
-        if(grants.isNotEmpty() && grants.all{it==PackageManager.PERMISSION_GRANTED})run?.invoke()
+        if(grants.isNotEmpty() && permissions().all{activity.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED})run?.invoke()
         else result?.error("permission","Nearby permission denied",null)
     }
     private fun start(call:MethodCall,result:MethodChannel.Result){

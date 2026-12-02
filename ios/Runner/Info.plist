@@ -20,6 +20,8 @@
 		<string>en</string>
 		<string>ko</string>
 		<string>ja</string>
+		<string>zh-Hans</string>
+		<string>es</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Puzmori</string>

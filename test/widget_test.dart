@@ -54,29 +54,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
-  testWidgets('all 50 game screens render on compact phones', (tester) async {
-    tester.view.physicalSize = const Size(360, 720);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final store = PlayerStore()..language.value = 0;
-    store.music.value = false;
-    final ads = Ads();
-    for (final g in games) {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PlayScreen(
-            key: ValueKey(g.id),
-            session: store.start(g),
-            store: store,
-            ads: ads,
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 180));
-      expect(tester.takeException(), isNull, reason: g.id);
-    }
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-  });
+  testWidgets(
+    'all 50 game screens render on compact phones in English, Chinese and Spanish',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = PlayerStore()..language.value = 0;
+      store.music.value = false;
+      final ads = Ads();
+      for (final lang in [0, 3, 4]) {
+        store.language.value = lang;
+        for (final g in games) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: PlayScreen(
+                key: ValueKey('$lang:${g.id}'),
+                session: store.start(g),
+                store: store,
+                ads: ads,
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 180));
+          expect(tester.takeException(), isNull, reason: '$lang:${g.id}');
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    },
+  );
 }

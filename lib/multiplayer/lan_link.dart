@@ -22,6 +22,11 @@ class LanLink extends RoomLink {
   String? get localAddress => _address;
   int? get boundPort => _server?.port;
 
+  Future<void> _authorize() async {
+    if (Platform.isAndroid) await _channel.invokeMethod<void>('authorize');
+    if (_closed) throw StateError('Connection closed');
+  }
+
   @override
   Future<void> host(
     String name,
@@ -30,6 +35,7 @@ class LanLink extends RoomLink {
     required String game,
   }) async {
     _closed = false;
+    await _authorize();
     _server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
     // Address enumeration can fail even when a socket binds. Keep Bonjour
     // publishing usable and prefer a Wi-Fi interface for manual joining.
@@ -61,7 +67,7 @@ class LanLink extends RoomLink {
         _attach('lan-${++_serial}', socket);
       },
       onError: (Object e) {
-        if (!_closed) events.add(LinkFailure('$e'));
+        if (!_closed) events.add(const LinkFailure('mpError'));
       },
     );
     await _channel
@@ -75,6 +81,7 @@ class LanLink extends RoomLink {
   @override
   Future<void> discover({String? code}) async {
     _closed = false;
+    await _authorize();
     _offers.clear();
     _channel.setMethodCallHandler((call) async {
       if (_closed) return;
@@ -111,6 +118,7 @@ class LanLink extends RoomLink {
     if (port == null || port < 1 || port > 65535) {
       throw const FormatException('Invalid port');
     }
+    await _authorize();
     final socket = await Socket.connect(
       parts.first,
       port,

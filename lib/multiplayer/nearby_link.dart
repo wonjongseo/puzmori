@@ -57,9 +57,7 @@ class NearbyLink extends RoomLink {
             events.add(LinkMessage(id, RoomLink.decode(m['data'] as String)));
           } catch (_) {}
         case 'error':
-          events.add(
-            LinkFailure(m['reason'] as String? ?? 'Nearby connection failed'),
-          );
+          events.add(const LinkFailure('mpError'));
       }
     });
   }

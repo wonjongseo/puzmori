@@ -21,22 +21,82 @@ void main() {
     expect(languageForLocales([const Locale('ja', 'JP')]), 2);
     expect(languageForLocales([const Locale('fr'), const Locale('ja')]), 2);
     expect(languageForLocales([const Locale('fr')]), 0);
+    expect(languageForLocales([const Locale('zh', 'CN')]), 3);
+    expect(
+      languageForLocales([
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+      ]),
+      3,
+    );
+    expect(
+      languageForLocales([const Locale('zh', 'TW'), const Locale('es', 'MX')]),
+      4,
+    );
+    expect(languageForLocales([const Locale('es', 'ES')]), 4);
     expect(languageForLocales([]), 0);
   });
 
-  test('all 50 games have three localized rules and tips', () {
+  test('all 50 games have five localized names, rules and tips', () {
     expect(guideTips.keys.toSet(), games.map((g) => g.id).toSet());
     for (final game in games) {
-      expect(game.rules.length, 3);
-      expect(guideTips[game.id]!.length, 3);
+      expect(game.names.length, languageCodes.length);
+      expect(game.rules.length, languageCodes.length);
+      expect(game.names.every((name) => name.isNotEmpty), true);
+      expect(guideTips[game.id]!.length, languageCodes.length);
       expect(game.rules.every((r) => r.isNotEmpty), true);
       expect(guideTips[game.id]!.every((r) => r.isNotEmpty), true);
     }
     for (final row in translations.values) {
-      expect(row.length, 3);
+      expect(row.length, languageCodes.length);
       expect(row.every((value) => value.isNotEmpty), true);
     }
   });
+
+  test('every retry countdown preserves the seconds placeholder', () {
+    for (var i = 0; i < languageCodes.length; i++) {
+      expect(tr('mpOnlineLimitWait', i), contains('{seconds}'));
+      expect(tr('mpPermission', i), isNotEmpty);
+    }
+  });
+
+  for (final lang in [3, 4]) {
+    testWidgets('new language shows localized settings and game guide: $lang', (
+      tester,
+    ) async {
+      Get.testMode = true;
+      addTearDown(Get.reset);
+      final store = PlayerStore()..language.value = 0;
+      store.music.value = false;
+      await tester.pumpWidget(Puzmori(store: store, ads: Ads()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tr('language', 0)));
+      await tester.pumpAndSettle();
+      for (final name in languageNames) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await tester.tap(find.widgetWithText(ChoiceChip, languageNames[lang]));
+      await tester.pumpAndSettle();
+      expect(store.language.value, lang);
+      expect(find.text(tr('settings', lang)), findsOneWidget);
+      // Close the settings modal after the manual language change.
+      if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text(tr('games', lang)).last);
+      await tester.pumpAndSettle();
+      final game = gameById('match3');
+      await tester.enterText(find.byType(TextField), game.name(lang));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, game.name(lang)));
+      await tester.pumpAndSettle();
+      expect(find.text(game.help(lang)), findsOneWidget);
+      expect(find.text(guideTips[game.id]![lang]), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  }
 
   test('ten distinct non-silent valid PCM wave cues', () {
     final fingerprints = <int>{};

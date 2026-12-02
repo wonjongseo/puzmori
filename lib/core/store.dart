@@ -113,7 +113,7 @@ class PlayerStore extends GetxController {
       };
       language.value =
           (int.tryParse(settings['language'] ?? '') ?? deviceLanguage())
-              .clamp(0, 2)
+              .clamp(0, languageCodes.length - 1)
               .toInt();
       theme.value = (int.tryParse(settings['theme'] ?? '') ?? 0)
           .clamp(0, 2)

@@ -64,8 +64,8 @@ class Puzmori extends StatelessWidget {
     return GetMaterialApp(
       title: 'Puzmori',
       debugShowCheckedModeBanner: false,
-      locale: Locale(const ['en', 'ko', 'ja'][lang]),
-      supportedLocales: const [Locale('en'), Locale('ko'), Locale('ja')],
+      locale: supportedLocales[lang],
+      supportedLocales: supportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
@@ -802,9 +802,9 @@ class _GardenHomeState extends State<GardenHome> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    for (var i = 0; i < 3; i++)
+                    for (var i = 0; i < languageNames.length; i++)
                       ChoiceChip(
-                        label: Text(['English', '한국어', '日本語'][i]),
+                        label: Text(languageNames[i]),
                         selected: s.language.value == i,
                         onSelected: (_) {
                           s.language.value = i;

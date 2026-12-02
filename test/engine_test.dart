@@ -4,14 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:puzmori/games/catalog.dart';
 import 'package:puzmori/games/engine.dart';
 import 'package:puzmori/core/store.dart';
+import 'package:puzmori/core/text.dart';
 
 void main() {
   test('50 unique catalog entries and complete localized metadata', () {
     expect(games.length, 50);
     expect(games.map((g) => g.id).toSet().length, 50);
     for (final g in games) {
-      expect(g.names.length, 3);
-      expect(g.rules.length, 3);
+      expect(g.names.length, languageCodes.length);
+      expect(g.rules.length, languageCodes.length);
       expect(g.rules.every((r) => r.isNotEmpty), true);
     }
   });
