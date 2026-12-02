@@ -68,22 +68,38 @@ void main() {
     expect(nativeCalls, 0);
   });
 
-  test('rate limit is per operation, expires and never extends on retry', () {
-    var now = Duration.zero;
-    final policy = EosFreePolicy(elapsed: () => now);
-    for (var i = 0; i < EosFreePolicy.maxRequestsPerWindow; i++) {
+  test(
+    'official frequency guard exposes remaining wait without extending it',
+    () {
+      var now = Duration.zero;
+      final policy = EosFreePolicy(elapsed: () => now);
+      expect(EosFreePolicy.maxRequestsPerWindow, 30);
+      for (var i = 0; i < EosFreePolicy.maxRequestsPerWindow; i++) {
+        policy.reserve('search');
+      }
+      // Independent operation budgets until an excessive request is attempted.
+      policy.reserve('join');
+      policy.reserve('host');
+      policy.reserve('login');
+      expect(policy.activeLimit, isNull);
+      now = const Duration(seconds: 10);
+      expect(
+        () => policy.reserve('search'),
+        throwsA(
+          isA<EosUsageLimited>()
+              .having((e) => e.source, 'source', EosLimitSource.local)
+              .having((e) => e.retrySeconds, 'remaining', 50),
+        ),
+      );
+      expect(policy.activeLimit?.retrySeconds, 50);
+      now = const Duration(seconds: 59);
+      expect(() => policy.reserve('join'), throwsA(isA<EosUsageLimited>()));
+      expect(policy.activeLimit?.retrySeconds, 1);
+      now = const Duration(minutes: 1);
+      expect(policy.activeLimit, isNull);
       policy.reserve('search');
-    }
-    expect(() => policy.reserve('search'), throwsA(isA<EosUsageLimited>()));
-    // Login, joining and hosting have independent rolling limits.
-    policy.reserve('join');
-    policy.reserve('host');
-    policy.reserve('login');
-    now = const Duration(seconds: 59);
-    expect(() => policy.reserve('search'), throwsA(isA<EosUsageLimited>()));
-    now = const Duration(minutes: 1);
-    policy.reserve('search');
-  });
+    },
+  );
 
   test('EOS quota errors block new online operations, not forever', () {
     var now = Duration.zero;
@@ -91,12 +107,16 @@ void main() {
     expect(policy.observeFailure('EOS_NoConnection'), isFalse);
     policy.reserve('search');
     expect(policy.observeFailure('EOS_TooManyRequests'), isTrue);
+    expect(policy.activeLimit?.source, EosLimitSource.service);
+    expect(policy.activeLimit?.retrySeconds, 60);
     for (final op in ['search', 'join', 'host', 'login']) {
       expect(() => policy.reserve(op), throwsA(isA<EosUsageLimited>()));
     }
     now = const Duration(seconds: 59);
     expect(() => policy.reserve('join'), throwsA(isA<EosUsageLimited>()));
+    expect(policy.activeLimit?.retrySeconds, 1);
     now = const Duration(minutes: 1);
+    expect(policy.activeLimit, isNull);
     policy.reserve('join');
     expect(policy.observeFailure('EOS_LimitExceeded'), isTrue);
     expect(() => policy.reserve('host'), throwsA(isA<EosUsageLimited>()));

@@ -22,9 +22,17 @@ import 'nearby_link.dart';
 enum _Mode { online, nearby, lan }
 
 class MultiplayerScreen extends StatefulWidget {
-  const MultiplayerScreen({super.key, required this.store, required this.ads});
+  const MultiplayerScreen({
+    super.key,
+    required this.store,
+    required this.ads,
+    this.onlineLimitReader,
+  });
   final PlayerStore store;
   final Ads ads;
+
+  /// Optional reader allows deterministic UI tests without contacting EOS.
+  final EosUsageLimited? Function()? onlineLimitReader;
   @override
   State<MultiplayerScreen> createState() => _MultiplayerScreenState();
 }
@@ -49,9 +57,145 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
   RoomLink? _link;
   MultiplayerMatch? room;
   StreamSubscription<List<RoomOffer>>? _discoveries;
+  StreamSubscription<LinkEvent>? _limitEvents;
   Session? _session;
   String? _sessionKey;
   Timer? _joinTimeout;
+  Timer? _onlineLimitTimer;
+  EosUsageLimited? _onlineLimit;
+
+  bool get _onlineUnavailable =>
+      mode == _Mode.online && (!EosLink.configured || _onlineLimit != null);
+
+  void _refreshOnlineLimit() {
+    final reader = widget.onlineLimitReader;
+    _onlineLimit = mode == _Mode.online
+        ? (reader == null ? EosLink.activeLimit : reader())
+        : null;
+    if (_onlineLimit == null) {
+      _onlineLimitTimer?.cancel();
+      _onlineLimitTimer = null;
+    } else {
+      _onlineLimitTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        // The cooldown is computed from monotonic policy time, not ticks.
+        // Do not rebuild/interrupt an active game just to display the timer.
+        if (room?.phase == RoomPhase.playing) {
+          _refreshOnlineLimit();
+        } else {
+          setState(_refreshOnlineLimit);
+        }
+      });
+    }
+  }
+
+  Future<void> _switchMode(_Mode next) async {
+    if (!mounted || busy || next == mode) return;
+    setState(() => busy = true);
+    try {
+      if (room != null && room!.phase != RoomPhase.ended) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(t('mpOnlineLimitSwitch')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(t('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(t('confirm')),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+      }
+      await _clear();
+      if (!mounted) return;
+      setState(() {
+        mode = next;
+        error = null;
+        code.clear();
+        address.clear();
+        _refreshOnlineLimit();
+      });
+    } catch (_) {
+      if (mounted) setState(() => error = t('mpError'));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget _onlineLimitCard(EosUsageLimited limit) => Card(
+    key: const ValueKey('online-limit-card'),
+    color: Theme.of(context).colorScheme.secondaryContainer,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.hourglass_top_rounded),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        t('mpOnlineLimitTitle'),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t(
+                    limit.source == EosLimitSource.local
+                        ? 'mpOnlineLimitLocal'
+                        : 'mpOnlineLimitService',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t(
+              'mpOnlineLimitWait',
+            ).replaceAll('{seconds}', '${limit.retrySeconds}'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(t('mpOnlineLimitAlternatives')),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const ValueKey('online-limit-nearby'),
+            onPressed: busy ? null : () => _switchMode(_Mode.nearby),
+            icon: const Icon(Icons.bluetooth),
+            label: Text(t('mpOnlineLimitNearby')),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('online-limit-wifi'),
+            onPressed: busy ? null : () => _switchMode(_Mode.lan),
+            icon: const Icon(Icons.wifi),
+            label: Text(t('mpOnlineLimitWifi')),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            t('mpOnlineLimitNoFee'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    ),
+  );
+
   String t(String k) => tr(k, widget.store.language.value);
   int get lang => widget.store.language.value;
 
@@ -59,6 +203,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _refreshOnlineLimit();
   }
 
   @override
@@ -66,6 +211,9 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
     // A backgrounded host cannot remain authoritative on mobile platforms.
     // Abort live rounds, but keep the lobby available if the OS allows it.
     _link?.foreground(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(_refreshOnlineLimit);
+    }
     if (state == AppLifecycleState.paused &&
         room?.phase == RoomPhase.playing &&
         room!.isHost) {
@@ -119,9 +267,23 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
     _Mode.nearby => NearbyLink(confirm: _verify),
     _Mode.lan => LanLink(),
   };
+  void _setLink(RoomLink link) {
+    if (identical(_link, link)) return;
+    _link = link;
+    _limitEvents = link.events.stream.listen((event) {
+      if (mounted &&
+          mode == _Mode.online &&
+          event is LinkFailure &&
+          event.reason == 'mpOnlineLimited') {
+        setState(_refreshOnlineLimit);
+      }
+    });
+  }
+
   void _onRoom() {
     if (!mounted) return;
     final m = room!;
+    _refreshOnlineLimit();
     if (m.admitted || m.phase == RoomPhase.ended) {
       _joinTimeout?.cancel();
     }
@@ -160,6 +322,8 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
     _joinTimeout?.cancel();
     await _discoveries?.cancel();
     _discoveries = null;
+    await _limitEvents?.cancel();
+    _limitEvents = null;
     final old = room;
     room = null;
     if (old != null) {
@@ -186,7 +350,10 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       await _clear();
       if (mounted) {
         setState(() {
-          error = t(e is EosUsageLimited ? 'mpOnlineLimited' : 'mpError');
+          _refreshOnlineLimit();
+          error = e is EosUsageLimited
+              ? (_onlineLimit == null ? t('mpOnlineLimited') : null)
+              : t('mpError');
         });
       }
       debugPrint('Multiplayer: ${e.runtimeType}');
@@ -209,7 +376,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       if (link is EosLink) {
         link.maxPlayers = boardGames.contains(selection) ? 2 : size;
       }
-      _link = link;
+      _setLink(link);
       final m = MultiplayerMatch(
         link,
         nickname: name.text,
@@ -231,7 +398,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
     await _run(() async {
       await _clear();
       final link = _makeLink();
-      _link = link;
+      _setLink(link);
       _discoveries = link.discoveries.stream.listen((list) {
         if (mounted) {
           setState(() {
@@ -251,10 +418,15 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
     await _run(() async {
       await _clear();
       final link = EosLink();
-      _link = link;
-      final found = link.discoveries.stream.first;
-      await link.discover();
-      final list = await found.timeout(const Duration(seconds: 20));
+      _setLink(link);
+      // Subscribe before starting discovery, and attach error handlers to
+      // both futures. If an EOS quota rejection occurs, closing the discovery
+      // stream must not surface an unhandled "no element" error.
+      final results = await Future.wait<List<RoomOffer>>([
+        link.discoveries.stream.first.timeout(const Duration(seconds: 20)),
+        link.discover().then((_) => <RoomOffer>[]),
+      ], eagerError: true);
+      final list = results.first;
       final available = list.where((o) => multiplayerGame(o.game)).toList()
         ..shuffle(Random.secure());
       if (available.isNotEmpty) {
@@ -292,7 +464,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
     if (!_checkName()) return;
     await _run(() async {
       final link = _link ?? _makeLink();
-      _link = link;
+      _setLink(link);
       final m = MultiplayerMatch(
         link,
         nickname: name.text,
@@ -351,6 +523,8 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _onlineLimitTimer?.cancel();
+    _onlineLimitTimer = null;
     unawaited(_clear());
     name.dispose();
     code.dispose();
@@ -412,6 +586,10 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
                         ),
                       ),
                     ),
+                  if (mode == _Mode.online &&
+                      _onlineLimit != null &&
+                      m?.phase != RoomPhase.countdown)
+                    _onlineLimitCard(_onlineLimit!),
                   if (m == null) ..._setup() else ..._room(m),
                 ],
               ),
@@ -455,18 +633,13 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
         ),
       ],
       selected: {mode},
-      onSelectionChanged: busy
-          ? null
-          : (v) async {
-              await _clear();
-              if (mounted) setState(() => mode = v.first);
-            },
+      onSelectionChanged: busy ? null : (v) => _switchMode(v.first),
       showSelectedIcon: false,
     ),
     const SizedBox(height: 12),
     if (mode == _Mode.online && EosLink.configured)
       FilledButton.icon(
-        onPressed: busy ? null : _quickMatch,
+        onPressed: busy || _onlineUnavailable ? null : _quickMatch,
         icon: const Icon(Icons.casino),
         label: Text(t('mpRandom')),
       ),
@@ -557,9 +730,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
         ),
       const SizedBox(height: 16),
       FilledButton.icon(
-        onPressed: busy || (mode == _Mode.online && !EosLink.configured)
-            ? null
-            : _host,
+        onPressed: busy || _onlineUnavailable ? null : _host,
         icon: const Icon(Icons.add),
         label: Text(t('mpCreate')),
       ),
@@ -575,9 +746,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
         ),
       ),
       FilledButton.icon(
-        onPressed: busy || (mode == _Mode.online && !EosLink.configured)
-            ? null
-            : _find,
+        onPressed: busy || _onlineUnavailable ? null : _find,
         icon: const Icon(Icons.search),
         label: Text(t('mpFind')),
       ),
@@ -599,7 +768,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
                   : offer.code,
             ),
             trailing: const Icon(Icons.arrow_forward),
-            onTap: busy ? null : () => _join(offer),
+            onTap: busy || _onlineUnavailable ? null : () => _join(offer),
           ),
         ),
       if (mode == _Mode.lan) ...[
@@ -642,7 +811,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
   ];
 
   List<Widget> _room(MultiplayerMatch m) => [
-    if (m.notice != null)
+    if (m.notice != null && m.notice != 'mpOnlineLimited')
       Card(
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -718,7 +887,9 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       ] else if (m.phase == RoomPhase.ended) ...[
         if (!m.isHost && m.joinedOffer != null)
           FilledButton(
-            onPressed: m.reconnecting ? null : () => m.reconnect(),
+            onPressed: m.reconnecting || _onlineUnavailable
+                ? null
+                : () => m.reconnect(),
             child: Text(t('mpReconnect')),
           ),
         OutlinedButton(

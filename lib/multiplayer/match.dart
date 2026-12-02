@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../games/engine.dart';
+import 'eos_free_policy.dart';
 import 'link.dart';
 
 const boardGames = <String>{
@@ -687,9 +688,9 @@ class MultiplayerMatch extends ChangeNotifier {
       phase = RoomPhase.lobby;
       await connect(joinedOffer!);
       _changed();
-    } catch (_) {
+    } catch (error) {
       phase = RoomPhase.ended;
-      notice = 'connectionLost';
+      notice = error is EosUsageLimited ? 'mpOnlineLimited' : 'connectionLost';
       _reconnecting = false;
       _changed();
     }

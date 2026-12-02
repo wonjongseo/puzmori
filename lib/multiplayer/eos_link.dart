@@ -83,6 +83,7 @@ class EosLink extends RoomLink {
     credentials: [_product, _sandbox, _deployment, _client, _secret],
   );
   static final _policy = EosFreePolicy();
+  static EosUsageLimited? get activeLimit => _policy.activeLimit;
 
   void _reserve(String operation) {
     if (!configured) throw StateError('EOS free services not approved');
@@ -172,7 +173,7 @@ class EosLink extends RoomLink {
             } else {
               pending.completeError(
                 limited
-                    ? const EosUsageLimited()
+                    ? _policy.activeLimit!
                     : StateError('EOS ${event['op']}: $reason'),
               );
             }

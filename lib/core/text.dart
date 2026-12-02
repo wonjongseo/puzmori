@@ -62,9 +62,50 @@ const translations = <String, List<String>>{
     "開発者によるEOS無料サービスの確認と設定が完了するまでオンラインは利用できません。近距離・Wi-Fiは利用できます。",
   ],
   'mpOnlineLimited': [
-    "Online request limit reached. Wait a minute or use Nearby or Wi-Fi. No paid fallback is used.",
-    "온라인 요청 한도에 도달했어요. 1분 후 다시 시도하거나 근거리/Wi-Fi를 이용하세요. 유료 서비스로 전환하지 않아요.",
-    "オンラインの利用制限に達しました。1分後に再試行するか、近距離・Wi-Fiをご利用ください。有料サービスには切り替えません。",
+    "Online requests are temporarily limited. Please wait or use Nearby or Wi-Fi.",
+    "온라인 요청이 일시적으로 제한되었어요. 잠시 후 다시 시도하거나 근거리 또는 Wi-Fi 대전을 이용해주세요.",
+    "オンラインの利用が一時的に制限されています。しばらく待つか、近距離・Wi-Fi対戦をご利用ください。",
+  ],
+  'mpOnlineLimitTitle': [
+    "Online play temporarily limited",
+    "온라인 이용 제한",
+    "オンライン利用制限",
+  ],
+  'mpOnlineLimitLocal': [
+    "Too many online requests in a short time. New online requests are paused.",
+    "짧은 시간에 온라인 요청이 너무 많아 새로운 온라인 요청을 잠시 제한했어요.",
+    "短時間にオンラインリクエストが多すぎたため、新規リクエストを一時停止しました。",
+  ],
+  'mpOnlineLimitService': [
+    "The online service has reached a usage limit. New online requests are paused.",
+    "온라인 서비스의 이용 한도에 도달해 새로운 온라인 요청을 잠시 제한했어요.",
+    "オンラインサービスの利用上限に達したため、新規リクエストを一時停止しました。",
+  ],
+  'mpOnlineLimitWait': [
+    "Try again in {seconds}s",
+    "{seconds}초 후 다시 시도",
+    "{seconds}秒後に再試行",
+  ],
+  'mpOnlineLimitAlternatives': [
+    "You can keep playing with friends nearby using Bluetooth or the same Wi-Fi network.",
+    "가까운 친구와 블루투스 또는 같은 Wi-Fi를 이용해 계속 플레이할 수 있어요.",
+    "近くの友達とはBluetoothまたは同じWi-Fiで引き続き対戦できます。",
+  ],
+  'mpOnlineLimitNearby': [
+    "Use Bluetooth / Nearby",
+    "블루투스·근거리 이용",
+    "Bluetooth・近距離を利用",
+  ],
+  'mpOnlineLimitWifi': ["Use same Wi-Fi", "같은 Wi-Fi 이용", "同じWi-Fiを利用"],
+  'mpOnlineLimitNoFee': [
+    "No extra charge. The service may still limit a later retry.",
+    "추가 요금은 없어요. 대기 후에도 서비스에서 제한할 수 있어요.",
+    "追加料金はかかりません。再試行時も制限される場合があります。",
+  ],
+  'mpOnlineLimitSwitch': [
+    "Leave this room and switch to local play?",
+    "현재 방에서 나가 근거리 대전으로 전환할까요?",
+    "現在の部屋を退出し、ローカル対戦に切り替えますか？",
   ],
   'mpNameRequired': ["Enter a nickname.", "닉네임을 입력하세요.", "ニックネームを入力してください。"],
   'mpError': [
