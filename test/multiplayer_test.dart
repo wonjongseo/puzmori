@@ -247,6 +247,12 @@ void main() {
   testWidgets(
     'localized multiplayer entry displays modes and safe offline options',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final createButton = find.ancestor(
+        of: find.text('방 만들기'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
       final store = PlayerStore()..language.value = 1;
       await tester.pumpWidget(
         MaterialApp(
@@ -257,9 +263,17 @@ void main() {
       expect(find.text('친구와 플레이'), findsOneWidget);
       expect(find.text('근거리'), findsOneWidget);
       expect(find.text('방 만들기'), findsWidgets);
+      // Default builds remain usable with local modes, but native EOS is not
+      // contacted until a developer explicitly approves the free services.
+      await tester.tap(find.text('온라인'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('EOS 무료 서비스 확인'), findsOneWidget);
+      final disabled = tester.widget<FilledButton>(createButton);
+      expect(disabled.onPressed, isNull);
       await tester.tap(find.text('Wi-Fi'));
       await tester.pumpAndSettle();
       expect(find.text('방 만들기'), findsWidgets);
+      expect(tester.widget<FilledButton>(createButton).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();

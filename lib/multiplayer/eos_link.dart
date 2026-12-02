@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
+
+import 'eos_free_policy.dart';
 import 'link.dart';
 
 typedef _OpenNative =
@@ -72,12 +74,21 @@ class EosLink extends RoomLink {
   static const _deployment = String.fromEnvironment('EOS_DEPLOYMENT_ID');
   static const _client = String.fromEnvironment('EOS_CLIENT_ID');
   static const _secret = String.fromEnvironment('EOS_CLIENT_SECRET');
-  static const configured =
-      _product != '' &&
-      _sandbox != '' &&
-      _deployment != '' &&
-      _client != '' &&
-      _secret != '';
+  static const _confirmed = bool.fromEnvironment(
+    'EOS_FREE_SERVICES_CONFIRMED',
+    defaultValue: false,
+  );
+  static final configured = EosFreePolicy.allows(
+    freeServicesConfirmed: _confirmed,
+    credentials: [_product, _sandbox, _deployment, _client, _secret],
+  );
+  static final _policy = EosFreePolicy();
+
+  void _reserve(String operation) {
+    if (!configured) throw StateError('EOS free services not approved');
+    _policy.reserve(operation);
+  }
+
   static const _setup = MethodChannel('puzmori/eos_setup');
   _Sdk? _sdk;
   Timer? _timer;
@@ -87,8 +98,9 @@ class EosLink extends RoomLink {
   bool _closing = false;
   int maxPlayers = 4;
   Future<void> _initialize() async {
+    if (!configured) throw StateError('EOS free services not approved');
     if (_sdk != null) return;
-    if (!configured) throw StateError('EOS is not configured');
+    _reserve('login');
     final cache = await _setup.invokeMethod<String>('prepare');
     if (cache == null) throw StateError('EOS platform initialization failed');
     final lib = Platform.isAndroid
@@ -99,21 +111,26 @@ class EosLink extends RoomLink {
     final sdk = _Sdk(lib);
     _sdk = sdk;
     _timer = Timer.periodic(const Duration(milliseconds: 32), (_) => _poll());
-    await _call('login', () {
-      final result = using(
-        (arena) => sdk.open(
-          _product.toNativeUtf8(allocator: arena),
-          _sandbox.toNativeUtf8(allocator: arena),
-          _deployment.toNativeUtf8(allocator: arena),
-          _client.toNativeUtf8(allocator: arena),
-          _secret.toNativeUtf8(allocator: arena),
-          cache.toNativeUtf8(allocator: arena),
-        ),
-      );
-      if (result != 0) {
-        throw StateError('EOS platform initialization failed ($result)');
-      }
-    });
+    try {
+      await _call('login', () {
+        final result = using(
+          (arena) => sdk.open(
+            _product.toNativeUtf8(allocator: arena),
+            _sandbox.toNativeUtf8(allocator: arena),
+            _deployment.toNativeUtf8(allocator: arena),
+            _client.toNativeUtf8(allocator: arena),
+            _secret.toNativeUtf8(allocator: arena),
+            cache.toNativeUtf8(allocator: arena),
+          ),
+        );
+        if (result != 0) {
+          throw StateError('EOS platform initialization failed ($result)');
+        }
+      });
+    } catch (_) {
+      await close();
+      rethrow;
+    }
   }
 
   Future<Message> _call(String op, void Function() fn) async {
@@ -144,15 +161,23 @@ class EosLink extends RoomLink {
             _packet(event['peer'] as String, event['data'] as String);
           }
         } else {
+          final reason = event['reason'].toString();
+          // Also honor late errors and background SDK auth refresh failures.
+          final limited =
+              event['type'] == 'error' && _policy.observeFailure(reason);
           final pending = _pending[event['op']];
           if (pending != null && !pending.isCompleted) {
             if (event['type'] == 'ok') {
               pending.complete(event);
             } else {
               pending.completeError(
-                StateError('EOS ${event['op']}: ${event['reason']}'),
+                limited
+                    ? const EosUsageLimited()
+                    : StateError('EOS ${event['op']}: $reason'),
               );
             }
+          } else if (limited && !_closing) {
+            events.add(const LinkFailure('mpOnlineLimited'));
           }
         }
       }
@@ -170,6 +195,7 @@ class EosLink extends RoomLink {
     required bool public,
     required String game,
   }) async {
+    _reserve('host');
     await _initialize();
     await _call(
       'host',
@@ -187,6 +213,7 @@ class EosLink extends RoomLink {
 
   @override
   Future<void> discover({String? code}) async {
+    _reserve('search');
     await _initialize();
     final response = await _call(
       'search',
@@ -211,6 +238,7 @@ class EosLink extends RoomLink {
 
   @override
   Future<String> join(RoomOffer offer) async {
+    _reserve('join');
     await _initialize();
     final response = await _call(
       'join',

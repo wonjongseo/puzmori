@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +12,7 @@ import '../core/text.dart';
 import '../games/catalog.dart';
 import '../games/engine.dart';
 import '../games/play_screen.dart';
+import 'eos_free_policy.dart';
 import 'eos_link.dart';
 import 'lan_link.dart';
 import 'link.dart';
@@ -29,7 +31,7 @@ class MultiplayerScreen extends StatefulWidget {
 
 class _MultiplayerScreenState extends State<MultiplayerScreen>
     with WidgetsBindingObserver {
-  _Mode mode = _Mode.online;
+  _Mode mode = EosLink.configured ? _Mode.online : _Mode.nearby;
   bool creating = true,
       busy = false,
       exiting = false,
@@ -182,7 +184,11 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       await fn();
     } catch (e) {
       await _clear();
-      if (mounted) setState(() => error = t('mpError'));
+      if (mounted) {
+        setState(() {
+          error = t(e is EosUsageLimited ? 'mpOnlineLimited' : 'mpError');
+        });
+      }
       debugPrint('Multiplayer: ${e.runtimeType}');
     } finally {
       if (mounted) setState(() => busy = false);

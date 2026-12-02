@@ -57,9 +57,14 @@ const translations = <String, List<String>>{
     "フレンド対戦・ランク報酬なし・対戦中の広告なし",
   ],
   'mpOnlineConfig': [
-    "Online needs the EOS SDK and developer project configuration. Nearby and Wi-Fi work independently.",
-    "온라인은 EOS SDK 및 개발자 프로젝트 설정이 필요해요. 근거리/Wi-Fi는 독립적으로 작동해요.",
-    "オンラインにはEOS SDKと開発者設定が必要です。近距離・Wi-Fiは独立して動作します。",
+    "Online play is unavailable until the developer confirms and configures the free EOS services. Nearby and Wi-Fi remain available.",
+    "개발자의 EOS 무료 서비스 확인과 설정이 완료되기 전에는 온라인을 사용할 수 없어요. 근거리와 Wi-Fi는 이용할 수 있어요.",
+    "開発者によるEOS無料サービスの確認と設定が完了するまでオンラインは利用できません。近距離・Wi-Fiは利用できます。",
+  ],
+  'mpOnlineLimited': [
+    "Online request limit reached. Wait a minute or use Nearby or Wi-Fi. No paid fallback is used.",
+    "온라인 요청 한도에 도달했어요. 1분 후 다시 시도하거나 근거리/Wi-Fi를 이용하세요. 유료 서비스로 전환하지 않아요.",
+    "オンラインの利用制限に達しました。1分後に再試行するか、近距離・Wi-Fiをご利用ください。有料サービスには切り替えません。",
   ],
   'mpNameRequired': ["Enter a nickname.", "닉네임을 입력하세요.", "ニックネームを入力してください。"],
   'mpError': [
