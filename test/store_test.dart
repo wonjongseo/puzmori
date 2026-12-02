@@ -23,6 +23,24 @@ void main() {
   tearDown(() async {
     await folder.delete(recursive: true);
   });
+  test('new language selections survive SQLite reopen', () async {
+    for (final lang in [3, 4]) {
+      final first = PlayerStore(
+        factory: databaseFactoryFfiNoIsolate,
+        directory: folder.path,
+      );
+      await first.open();
+      await first.setting('language', '$lang');
+      await first.closeDatabase();
+      final restored = PlayerStore(
+        factory: databaseFactoryFfiNoIsolate,
+        directory: folder.path,
+      );
+      await restored.open();
+      expect(restored.language.value, lang);
+      await restored.closeDatabase();
+    }
+  });
   test(
     'sqlite settings, progress, results and once-only daily XP survive restart',
     () async {

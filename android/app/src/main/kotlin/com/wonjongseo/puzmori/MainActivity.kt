@@ -83,6 +83,7 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         nearbyChannel?.onPermissions(requestCode, grantResults)
+        lanChannel?.onPermissions(requestCode, grantResults)
     }
 
     private fun playSound(wav: ByteArray) {

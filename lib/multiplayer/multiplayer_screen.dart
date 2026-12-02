@@ -353,7 +353,11 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
           _refreshOnlineLimit();
           error = e is EosUsageLimited
               ? (_onlineLimit == null ? t('mpOnlineLimited') : null)
-              : t('mpError');
+              : t(
+                  e is PlatformException && e.code == 'permission'
+                      ? 'mpPermission'
+                      : 'mpError',
+                );
         });
       }
       debugPrint('Multiplayer: ${e.runtimeType}');
