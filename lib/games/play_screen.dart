@@ -782,7 +782,7 @@ class _PlayScreenState extends State<PlayScreen>
             if (!networkGame) ...[
               IconButton(
                 onPressed: busy ? null : _help,
-                icon: const Icon(Icons.help_outline),
+                icon: const Icon(Icons.help_outline_rounded),
                 tooltip: t('help'),
               ),
               IconButton(
@@ -1080,15 +1080,31 @@ class _PlayScreenState extends State<PlayScreen>
                             ),
                           ),
                         if (p.numbered)
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 5,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (var n = 1; n <= 9; n++)
-                                _key('$n', () => _interact(() => p.action(n))),
-                              _key('⌫', () => _interact(() => p.action(0))),
-                            ],
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final compact = constraints.maxWidth < 9 * 48 + 8 * 4;
+                              final keys = [
+                                for (var n = 1; n <= 9; n++)
+                                  _key('$n', () => _interact(() => p.action(n)), numeric: true),
+                              ];
+                              return Column(
+                                children: [
+                                  if (compact)
+                                    Row(
+                                      children: [
+                                        for (var i = 0; i < keys.length; i++) ...[
+                                          if (i > 0) const SizedBox(width: 3),
+                                          Expanded(child: keys[i]),
+                                        ],
+                                      ],
+                                    )
+                                  else
+                                    Wrap(spacing: 4, children: keys),
+                                  const SizedBox(height: 6),
+                                  _key('⌫', () => _interact(() => p.action(0))),
+                                ],
+                              );
+                            },
                           ),
                         if (p.buttons.isNotEmpty)
                           Padding(
@@ -1111,17 +1127,17 @@ class _PlayScreenState extends State<PlayScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (!networkGame && p.canUndo)
-                              TextButton.icon(
+                              FilledButton.tonalIcon(
                                 onPressed: paused || busy
                                     ? null
                                     : () => _interact(() => p.undo()),
-                                icon: const Icon(Icons.undo),
+                                icon: const Icon(Icons.undo_rounded),
                                 label: Text(t('undo')),
                               ),
                             if (!networkGame && p.canHint)
                               Flexible(
                                 child: Obx(
-                                  () => TextButton.icon(
+                                  () => FilledButton.tonalIcon(
                                     onPressed: paused || busy ? null : _hint,
                                     icon: Icon(
                                       freeHints > 0
@@ -1143,7 +1159,7 @@ class _PlayScreenState extends State<PlayScreen>
                         ),
                         const Divider(),
                         if (!networkGame)
-                          TextButton.icon(
+                          FilledButton.tonalIcon(
                             onPressed: busy ? null : _help,
                             icon: const Icon(Icons.menu_book_rounded),
                             label: Text(t('help')),
@@ -1555,18 +1571,12 @@ class _PlayScreenState extends State<PlayScreen>
     );
   }
 
-  Widget _key(String label, VoidCallback onTap) => SizedBox(
-    height: 43,
-    child: OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        minimumSize: const Size(41, 43),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: paused || busy ? null : onTap,
-      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-    ),
-  );
+  Widget _key(String label, VoidCallback onTap, {bool numeric = false}) =>
+      _GameControlKey(
+        label: label,
+        numeric: numeric,
+        onPressed: _canInteract ? onTap : null,
+      );
   Widget _result() => Card(
     child: Padding(
       padding: const EdgeInsets.all(20),
@@ -1696,4 +1706,85 @@ class _FruitPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FruitPainter oldDelegate) => true;
+}
+
+
+/// Shared, theme-aware game action surface. Game rules remain in Puzzle.
+class _GameControlKey extends StatefulWidget {
+  const _GameControlKey({
+    required this.label,
+    required this.numeric,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool numeric;
+  final VoidCallback? onPressed;
+
+  @override
+  State<_GameControlKey> createState() => _GameControlKeyState();
+}
+
+class _GameControlKeyState extends State<_GameControlKey> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = widget.onPressed != null;
+    final erase = widget.label == '⌫';
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: enabled && _pressed && !reduceMotion ? .94 : 1,
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
+      child: Material(
+        color: enabled
+            ? Color.alphaBlend(scheme.primary.withValues(alpha: .10), scheme.surface)
+            : scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: scheme.primary.withValues(alpha: enabled ? .24 : .08),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onPressed,
+          onHighlightChanged: (value) {
+            if (mounted) setState(() => _pressed = value);
+          },
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: 48,
+              minWidth: widget.numeric ? 0 : 48,
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: widget.numeric ? 2 : 14),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: erase
+                    ? Text(
+                        widget.label,
+                        style: TextStyle(
+                          color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: .38),
+                          fontSize: 21,
+                        ),
+                      )
+                    : Text(
+                        widget.label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: .38),
+                          fontSize: widget.numeric ? 20 : 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
