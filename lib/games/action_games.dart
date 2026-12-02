@@ -359,4 +359,3 @@ class LivePuzzle extends Puzzle {
     }
   }
 }
-

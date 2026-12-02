@@ -1,7 +1,7 @@
 # Puzmori 출시 준비
 
 ## 재현 가능한 검증
-- Flutter 3.50.1 / Dart 3.14.0 기준: pub get, analyze 및 test(70개) 성공.
+- Flutter 3.50.1 / Dart 3.14.0 기준 pub get 성공, 정적 분석 문제 없음, 자동 테스트 89개 통과 (1.3.0-dev). Android SDK 및 Xcode 부재로 네이티브 빌드 미검증. 아래 멀티플레이 출시 게이트도 함께 확인한다.
 - GitHub Actions의 Android debug APK, iOS unsigned debug 빌드 확인 필요.
 - 로컬 Android SDK / Xcode가 있는 환경에서 실행:
 
@@ -93,3 +93,14 @@ flutter build ipa --release \
 - [ ] 모든 언어의 폰트/레이아웃 및 접근성 QA
 - [ ] 실제 광고 테스트/운영 구성/동의 정책/권한
 - [ ] 개인정보 문서 URL, 스토어 이미지, 등급, 심사, 출시
+
+
+## 멀티플레이 출시 게이트 (1.3.0-dev)
+- [x] Dart 자동 테스트 89개(신규 멀티플레이 6개 포함), 실제 로컬 TCP 소켓 연결 및 정적 분석
+- [MULTIPLAYER.md](MULTIPLAYER.md)의 SDK 및 플랫폼별 설치/테스트 절차를 따른다.
+- [ ] iOS Swift Package 해석 및 Android Google Play Services 의존성 빌드
+- [ ] 2~4대 실제 네트워크, Bluetooth/로컬 네트워크 권한, 동일 Wi-Fi 검색/수동 IP, Android↔iOS
+- [ ] EOS 정식 SDK와 개발자 프로젝트 설정, 네이티브 빌드 및 서로 다른 인터넷망·relay 경유 연결
+- [ ] 공개/코드 방, 참가 거부/시간초과, 준비/보드 턴/점수 결과/5라운드, 배경 전환·이탈·재입장, 게임 중 광고 없음
+- [ ] EOS/Google 권한 및 데이터 처리, 닉네임·주소 공유 사실을 개인정보 처리방침 및 플랫폼 데이터 공개 항목에 반영
+- 온라인 기능을 실제 검증하지 못한 빌드는 온라인 기능이 비활성화된 상태로만 검토하며, 전체 멀티플레이 출시 완료로 표시하지 않는다.

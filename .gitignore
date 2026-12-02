@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Vendor SDKs and local online credentials are installed by the developer.
+native/eos/sdk/
+eos.local.json
+android/app/eos-local.properties

@@ -12,6 +12,7 @@ import 'core/text.dart';
 import 'games/catalog.dart';
 import 'games/guide.dart';
 import 'games/play_screen.dart';
+import 'multiplayer/multiplayer_screen.dart';
 
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -141,7 +142,12 @@ class _GardenHomeState extends State<GardenHome> {
     openingGame = true;
     try {
       if (!s.seenGuides.contains(info.id)) {
-        final accepted = await showGameGuide(context, info, s.language.value, intro: true);
+        final accepted = await showGameGuide(
+          context,
+          info,
+          s.language.value,
+          intro: true,
+        );
         if (!accepted || !mounted) return;
         await s.markGuideSeen(info.id);
       }
@@ -177,7 +183,9 @@ class _GardenHomeState extends State<GardenHome> {
       await s.visit(info.id);
       await s.save(session);
       if (!mounted) return;
-      await Get.to<void>(() => PlayScreen(session: session!, store: s, ads: ads));
+      await Get.to<void>(
+        () => PlayScreen(session: session!, store: s, ads: ads),
+      );
     } finally {
       openingGame = false;
     }
@@ -205,15 +213,17 @@ class _GardenHomeState extends State<GardenHome> {
               ),
             ),
             const SizedBox(width: 11),
-            const Flexible(child: Text(
-              'puzmori',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.4,
-                fontSize: 26,
+            const Flexible(
+              child: Text(
+                'puzmori',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.4,
+                  fontSize: 26,
+                ),
               ),
-            )),
+            ),
           ],
         ),
         actions: [
@@ -398,6 +408,23 @@ class _GardenHomeState extends State<GardenHome> {
           ),
         ),
         const SizedBox(height: 18),
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            leading: const GardenArt(kind: 5, size: 54),
+            title: Text(
+              t('mpTitle'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+            ),
+            subtitle: Text(t('mpSubtitle')),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MultiplayerScreen(store: s, ads: ads),
+              ),
+            ),
+          ),
+        ),
         Card(
           child: ListTile(
             contentPadding: const EdgeInsets.all(16),
@@ -813,7 +840,14 @@ class _GardenHomeState extends State<GardenHome> {
                     value: s.soundInSilent.value,
                     onChanged: (v) {
                       s.soundInSilent.value = v;
-                      if (musicPreview.value) unawaited(GameFeedback.startMusic(arcade: false, playInSilent: v));
+                      if (musicPreview.value) {
+                        unawaited(
+                          GameFeedback.startMusic(
+                            arcade: false,
+                            playInSilent: v,
+                          ),
+                        );
+                      }
                       unawaited(s.setting('soundInSilent', '$v'));
                     },
                   ),
@@ -825,30 +859,63 @@ class _GardenHomeState extends State<GardenHome> {
                     unawaited(s.setting('haptic', '$v'));
                   },
                 ),
-                Wrap(spacing: 8, children: [
-                  OutlinedButton.icon(
-                    onPressed: s.sound.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: true, haptic: false, playInSilent: s.soundInSilent.value)) : null,
-                    icon: const Icon(Icons.volume_up_rounded),
-                    label: Text(t('testSound')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: s.music.value ? () {
-                      musicPreview.value = !musicPreview.value;
-                      if (musicPreview.value) {
-                        unawaited(GameFeedback.startMusic(arcade: false, playInSilent: s.soundInSilent.value));
-                      } else {
-                        unawaited(GameFeedback.stopMusic());
-                      }
-                    } : null,
-                    icon: Icon(musicPreview.value ? Icons.stop_rounded : Icons.music_note_rounded),
-                    label: Text(t(musicPreview.value ? 'stopMusic' : 'testMusic')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: s.haptic.value ? () => unawaited(GameFeedback.play(GameCue.match, sound: false, haptic: true)) : null,
-                    icon: const Icon(Icons.vibration),
-                    label: Text(t('testHaptic')),
-                  ),
-                ]),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: s.sound.value
+                          ? () => unawaited(
+                              GameFeedback.play(
+                                GameCue.match,
+                                sound: true,
+                                haptic: false,
+                                playInSilent: s.soundInSilent.value,
+                              ),
+                            )
+                          : null,
+                      icon: const Icon(Icons.volume_up_rounded),
+                      label: Text(t('testSound')),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: s.music.value
+                          ? () {
+                              musicPreview.value = !musicPreview.value;
+                              if (musicPreview.value) {
+                                unawaited(
+                                  GameFeedback.startMusic(
+                                    arcade: false,
+                                    playInSilent: s.soundInSilent.value,
+                                  ),
+                                );
+                              } else {
+                                unawaited(GameFeedback.stopMusic());
+                              }
+                            }
+                          : null,
+                      icon: Icon(
+                        musicPreview.value
+                            ? Icons.stop_rounded
+                            : Icons.music_note_rounded,
+                      ),
+                      label: Text(
+                        t(musicPreview.value ? 'stopMusic' : 'testMusic'),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: s.haptic.value
+                          ? () => unawaited(
+                              GameFeedback.play(
+                                GameCue.match,
+                                sound: false,
+                                haptic: true,
+                              ),
+                            )
+                          : null,
+                      icon: const Icon(Icons.vibration),
+                      label: Text(t('testHaptic')),
+                    ),
+                  ],
+                ),
                 const Divider(),
                 Text(
                   t('privacyNote'),
@@ -953,4 +1020,3 @@ class _AdBannerState extends State<AdBanner> {
         )
       : const SizedBox.shrink();
 }
-

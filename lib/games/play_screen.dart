@@ -11,6 +11,7 @@ import '../core/feedback.dart';
 import '../core/garden_art.dart';
 import '../core/store.dart';
 import '../core/text.dart';
+import '../multiplayer/match.dart';
 import 'board_swipe.dart';
 import 'engine.dart';
 import 'guide.dart';
@@ -33,17 +34,46 @@ class PlayScreen extends StatefulWidget {
     required this.session,
     required this.store,
     required this.ads,
+    this.multiplayer,
+    this.onLeaveMatch,
   });
   final Session session;
   final PlayerStore store;
   final Ads ads;
+  final MultiplayerMatch? multiplayer;
+  final Future<void> Function()? onLeaveMatch;
   @override
   State<PlayScreen> createState() => _PlayScreenState();
 }
 
-class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+class _PlayScreenState extends State<PlayScreen>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late Session session;
   Puzzle get p => session.puzzle;
+  MultiplayerMatch? get room => widget.multiplayer;
+  bool get networkGame => room != null;
+  void _networkChanged() {
+    if (!mounted || !networkGame) return;
+    if (room!.sharedBoard &&
+        room!.board != null &&
+        room!.gameId == p.info.id &&
+        room!.seed == p.seed) {
+      final before = p.moves;
+      p.restore(room!.board!);
+      if (p.moves != before) _cue(GameCue.move);
+    }
+    setState(() {});
+    _syncMusic();
+  }
+
+  void _tapCell(int i, {bool hold = false}) {
+    if (room?.sharedBoard == true) {
+      if (_canInteract) room!.tap(i, p.moves);
+    } else {
+      _interact(() => hold ? p.hold(i) : p.tap(i));
+    }
+  }
+
   PlayerStore get s => widget.store;
   Ads get ads => widget.ads;
   String t(String k) => tr(k, s.language.value);
@@ -82,24 +112,55 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     if (_musicRequested && _musicSilent == silent) return;
     _musicRequested = true;
     _musicSilent = silent;
-    unawaited(GameFeedback.startMusic(arcade: p.info.live && p is! FruitPuzzle, playInSilent: silent));
+    unawaited(
+      GameFeedback.startMusic(
+        arcade: p.info.live && p is! FruitPuzzle,
+        playInSilent: silent,
+      ),
+    );
   }
-  bool get _laneControl => const {'brick_breaker', 'pinball', 'driving'}.contains(p.info.id);
-  bool get _canSwipe => p.directions || p is MatchPuzzle || p is SortPuzzle ||
-      p is FruitPuzzle || p.info.id == 'connect4';
-  bool get _canInteract => !paused && !busy && foreground && !p.ended && !ads.overlay.value;
-  String get _swipeHint => p is FruitPuzzle ? 'aimDrop'
-      : _laneControl ? 'dragLane'
-      : p is MatchPuzzle ? 'swipeTile'
-      : p is SortPuzzle ? 'dragSort'
-      : p is SlidePuzzle ? 'slideTile'
-      : p is EscapePuzzle ? 'dragBlock'
-      : p.info.id == 'connect4' ? 'dropDisc'
+
+  bool get _laneControl =>
+      const {'brick_breaker', 'pinball', 'driving'}.contains(p.info.id);
+  bool get _canSwipe =>
+      p.directions ||
+      p is MatchPuzzle ||
+      p is SortPuzzle ||
+      p is FruitPuzzle ||
+      p.info.id == 'connect4';
+  bool get _canInteract =>
+      !paused &&
+      !busy &&
+      foreground &&
+      !p.ended &&
+      !ads.overlay.value &&
+      (room == null || (room!.phase == RoomPhase.playing && room!.myTurn));
+  String get _swipeHint => p is FruitPuzzle
+      ? 'aimDrop'
+      : _laneControl
+      ? 'dragLane'
+      : p is MatchPuzzle
+      ? 'swipeTile'
+      : p is SortPuzzle
+      ? 'dragSort'
+      : p is SlidePuzzle
+      ? 'slideTile'
+      : p is EscapePuzzle
+      ? 'dragBlock'
+      : p.info.id == 'connect4'
+      ? 'dropDisc'
       : 'flickAny';
 
   void _cue(GameCue cue) {
     if (!foreground || ads.overlay.value) return;
-    unawaited(GameFeedback.play(cue, sound: s.sound.value, haptic: s.haptic.value, playInSilent: s.soundInSilent.value));
+    unawaited(
+      GameFeedback.play(
+        cue,
+        sound: s.sound.value,
+        haptic: s.haptic.value,
+        playInSilent: s.soundInSilent.value,
+      ),
+    );
   }
 
   void _burst(int delta, {bool win = false}) {
@@ -110,12 +171,20 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     });
     effects.forward(from: 0);
   }
+
   @override
   void initState() {
     super.initState();
-    effects = AnimationController(vsync: this, duration: const Duration(milliseconds: 690));
+    effects = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 690),
+    );
     session = widget.session;
-    paused = p.info.live;
+    paused = !networkGame && p.info.live;
+    if (room?.sharedBoard == true && room!.board != null) {
+      p.restore(room!.board!);
+    }
+    room?.addListener(_networkChanged);
     WidgetsBinding.instance.addObserver(this);
     _audioWorker = everAll([s.music, s.soundInSilent, ads.overlay], (_) {
       if (ads.overlay.value) {
@@ -125,7 +194,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
         _syncMusic();
       }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _syncMusic(); });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncMusic();
+    });
     watch.start();
     if (paused) watch.stop();
     timer = Timer.periodic(
@@ -149,11 +220,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       _musicRequested = false;
       unawaited(GameFeedback.stop());
       if (!p.ended) {
-        paused = true;
+        if (!networkGame) paused = true;
         _save();
       }
     }
-    if (mounted) { setState(() {}); _syncMusic(); }
+    if (foreground && networkGame && !p.ended) watch.start();
+    if (mounted) {
+      setState(() {});
+      _syncMusic();
+    }
   }
 
   void _tick(Timer _) {
@@ -165,6 +240,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
         ads.overlay.value) {
       return;
     }
+    if (networkGame && room!.phase != RoomPhase.playing) return;
     final before = watch.elapsed.inSeconds;
     if (p.info.live || p.info.id == 'memory') {
       final oldScore = p.score;
@@ -178,7 +254,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
           _cue(GameCue.match);
           _burst(p.score - oldScore);
         }
-      } else if (!p.ended && bounce && (oldDx != p.meta[2] || oldDy != p.meta[3])) {
+      } else if (!p.ended &&
+          bounce &&
+          (oldDx != p.meta[2] || oldDy != p.meta[3])) {
         _cue(GameCue.bounce);
       } else if (!p.ended && signal && oldSignal == 0 && p.meta[1] == 1) {
         _cue(GameCue.ready);
@@ -191,15 +269,21 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     if (before > elapsed.inSeconds) {
       elapsed = watch.elapsed;
       setState(() => session.seconds++);
+      room?.report(p, force: true);
       if (++ticks % 2 == 0) _save();
     }
   }
 
   void _save() {
-    if (!p.ended) unawaited(s.save(session));
+    if (!networkGame && !p.ended) unawaited(s.save(session));
   }
 
-  void _interact(VoidCallback fn, {GameCue? cue, bool feedback = true, bool save = true}) {
+  void _interact(
+    VoidCallback fn, {
+    GameCue? cue,
+    bool feedback = true,
+    bool save = true,
+  }) {
     if (!_canInteract) return;
     final m = p.moves, score = p.score;
     setState(() {
@@ -220,8 +304,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       return;
     }
     final delta = p.score - score;
-    if (feedback) _cue(delta > 0 ? GameCue.match : cue ?? (p.moves != m ? GameCue.move : GameCue.select));
+    if (feedback) {
+      _cue(
+        delta > 0
+            ? GameCue.match
+            : cue ?? (p.moves != m ? GameCue.move : GameCue.select),
+      );
+    }
     if (delta > 0) _burst(delta);
+    room?.report(p);
     if (save) _save();
   }
 
@@ -245,7 +336,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     if (p.meta[0] == column) return;
     // Real-time controls follow the finger. Only the first step plays a cue;
     // do not enqueue a SQLite write for every pixel/column crossed.
-    _interact(() => p.tap(column), cue: GameCue.swipe, feedback: !_laneSoundPlayed, save: false);
+    _interact(
+      () => p.tap(column),
+      cue: GameCue.swipe,
+      feedback: !_laneSoundPlayed,
+      save: false,
+    );
     _laneSoundPlayed = true;
   }
 
@@ -261,19 +357,28 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     } else if (game is MatchPuzzle) {
       _matchSwipe(first, direction);
     } else if (game is SlidePuzzle) {
-      if (game.b[first] != 0 && game.step(first, direction) == game.b.indexOf(0)) {
+      if (game.b[first] != 0 &&
+          game.step(first, direction) == game.b.indexOf(0)) {
         _interact(() => game.tap(first), cue: GameCue.swipe);
       }
     } else if (game is EscapePuzzle) {
       if (game.b[first] > 0) {
-        _interact(() { game.tap(first); game.move(direction); }, cue: GameCue.swipe);
+        _interact(() {
+          game.tap(first);
+          game.move(direction);
+        }, cue: GameCue.swipe);
       }
     } else if (game is SortPuzzle) {
-      if (first % game.cols != last % game.cols && game.b[(game.rows - 1) * game.cols + first % game.cols] != 0) {
-        _interact(() { game.selected = -1; game.tap(first); if (game.selected >= 0) game.tap(last); }, cue: GameCue.swipe);
+      if (first % game.cols != last % game.cols &&
+          game.b[(game.rows - 1) * game.cols + first % game.cols] != 0) {
+        _interact(() {
+          game.selected = -1;
+          game.tap(first);
+          if (game.selected >= 0) game.tap(last);
+        }, cue: GameCue.swipe);
       }
     } else if (game.info.id == 'connect4') {
-      if (direction == 2) _interact(() => game.tap(first), cue: GameCue.drop);
+      if (direction == 2) _tapCell(first);
     } else if (game.directions) {
       _directionMove(direction);
     }
@@ -293,25 +398,38 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
           if (direction != null) _directionMove(direction);
         }
       },
-      onSwipe: (start, end, direction) => _boardFlick(start, end, direction, cell),
-      onCancel: () { if (_laneControl || isSnake) _save(); },
+      onSwipe: (start, end, direction) =>
+          _boardFlick(start, end, direction, cell),
+      onCancel: () {
+        if (_laneControl || isSnake) _save();
+      },
       child: child,
     );
     if (!p.directions) return surface;
     // Visible direction buttons are unnecessary. Keyboard and screen-reader
     // custom actions retain an alternative to a physical swipe.
-    final keys = [LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowRight,
-      LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowLeft];
+    final keys = [
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowLeft,
+    ];
     final directions = _laneControl ? [1, 3] : [0, 1, 2, 3];
     return CallbackShortcuts(
-      bindings: {for (final d in directions) SingleActivator(keys[d]): () => _directionMove(d)},
+      bindings: {
+        for (final d in directions)
+          SingleActivator(keys[d]): () => _directionMove(d),
+      },
       child: Focus(
         autofocus: true,
         child: Semantics(
           label: t(_swipeHint),
           customSemanticsActions: {
             for (final d in directions)
-              CustomSemanticsAction(label: t(['moveUp','moveRight','moveDown','moveLeft'][d])): () => _directionMove(d),
+              CustomSemanticsAction(
+                label: t(['moveUp', 'moveRight', 'moveDown', 'moveLeft'][d]),
+              ): () =>
+                  _directionMove(d),
           },
           child: surface,
         ),
@@ -320,12 +438,19 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
   }
 
   Widget _numberBoard(NumberMerge game, double cell) {
-    Widget number(int index, int value, {double? x, double? y, double scale = 1}) {
+    Widget number(
+      int index,
+      int value, {
+      double? x,
+      double? y,
+      double scale = 1,
+    }) {
       final tone = NumberMerge.numberTone(value);
       return Positioned(
         left: (x ?? (index % game.cols).toDouble()) * cell,
         top: (y ?? (index ~/ game.cols).toDouble()) * cell,
-        width: cell, height: cell,
+        width: cell,
+        height: cell,
         child: Transform.scale(
           scale: scale,
           child: Container(
@@ -333,49 +458,91 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
             decoration: BoxDecoration(
               color: _tones[tone],
               borderRadius: BorderRadius.circular(math.min(14, cell * .18)),
-              border: Border.all(color: Colors.white.withValues(alpha: value == 0 ? .05 : .16)),
-              boxShadow: value == 0 ? null : [const BoxShadow(color: Color(0x25000000), offset: Offset(0, 2), blurRadius: 3)],
-            ),
-            child: value == 0 ? null : Center(
-              child: FittedBox(fit: BoxFit.scaleDown,
-                child: Text('$value', style: TextStyle(
-                  color: tone == 7 ? Colors.white : const Color(0xff183228),
-                  fontSize: cell * (value >= 1000 ? .38 : .48),
-                  fontWeight: FontWeight.w900,
-                )),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: value == 0 ? .05 : .16),
               ),
+              boxShadow: value == 0
+                  ? null
+                  : [
+                      const BoxShadow(
+                        color: Color(0x25000000),
+                        offset: Offset(0, 2),
+                        blurRadius: 3,
+                      ),
+                    ],
             ),
+            child: value == 0
+                ? null
+                : Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '$value',
+                        style: TextStyle(
+                          color: tone == 7
+                              ? Colors.white
+                              : const Color(0xff183228),
+                          fontSize: cell * (value >= 1000 ? .38 : .48),
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ),
       );
     }
+
     final motion = game.lastMotion;
-    final animate = !MediaQuery.disableAnimationsOf(context) &&
-        motion.isNotEmpty && game.motionMove == game.moves;
+    final animate =
+        !MediaQuery.disableAnimationsOf(context) &&
+        motion.isNotEmpty &&
+        game.motionMove == game.moves;
     final merged = <int, int>{};
-    for (final m in motion) { merged[m.to] = (merged[m.to] ?? 0) + 1; }
+    for (final m in motion) {
+      merged[m.to] = (merged[m.to] ?? 0) + 1;
+    }
     return TweenAnimationBuilder<double>(
       key: ValueKey((game, game.motionRevision, animate)),
       tween: Tween(begin: animate ? 0.0 : 1.0, end: 1.0),
       duration: animate ? const Duration(milliseconds: 175) : Duration.zero,
       builder: (context, progress, _) {
-        final slide = Curves.easeOutCubic.transform((progress / .78).clamp(0.0,1.0).toDouble());
-        final pop = ((progress - .78) / .22).clamp(0.0,1.0).toDouble();
-        return Stack(clipBehavior: Clip.hardEdge, children: [
-          for (var i = 0; i < game.size; i++) number(i, 0),
-          if (animate && progress < .78)
-            for (final m in motion)
-              number(m.from, m.value,
-                x: (m.from % game.cols).toDouble() + ((m.to % game.cols) - (m.from % game.cols)) * slide,
-                y: (m.from ~/ game.cols).toDouble() + ((m.to ~/ game.cols) - (m.from ~/ game.cols)) * slide)
-          else
-            for (var i = 0; i < game.size; i++)
-              if (game.b[i] != 0)
-                number(i, game.b[i], scale: animate
-                    ? i == game.lastSpawned ? .28 + .72 * pop
-                    : (merged[i] ?? 0) > 1 ? 1 + .10 * math.sin(pop * math.pi) : 1
-                    : 1),
-        ]);
+        final slide = Curves.easeOutCubic.transform(
+          (progress / .78).clamp(0.0, 1.0).toDouble(),
+        );
+        final pop = ((progress - .78) / .22).clamp(0.0, 1.0).toDouble();
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            for (var i = 0; i < game.size; i++) number(i, 0),
+            if (animate && progress < .78)
+              for (final m in motion)
+                number(
+                  m.from,
+                  m.value,
+                  x:
+                      (m.from % game.cols).toDouble() +
+                      ((m.to % game.cols) - (m.from % game.cols)) * slide,
+                  y:
+                      (m.from ~/ game.cols).toDouble() +
+                      ((m.to ~/ game.cols) - (m.from ~/ game.cols)) * slide,
+                )
+            else
+              for (var i = 0; i < game.size; i++)
+                if (game.b[i] != 0)
+                  number(
+                    i,
+                    game.b[i],
+                    scale: animate
+                        ? i == game.lastSpawned
+                              ? .28 + .72 * pop
+                              : (merged[i] ?? 0) > 1
+                              ? 1 + .10 * math.sin(pop * math.pi)
+                              : 1
+                        : 1,
+                  ),
+          ],
+        );
       },
     );
   }
@@ -383,6 +550,16 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
   Future<void> _finish() async {
     if (recorded) return;
     recorded = true;
+    if (networkGame) {
+      watch.stop();
+      room!.report(p, force: true);
+      if (mounted) {
+        setState(() {});
+        _syncMusic();
+        _cue(p.won ? GameCue.win : GameCue.loss);
+      }
+      return;
+    }
     watch.stop();
     if (mounted) setState(() => busy = true);
     _syncMusic();
@@ -394,13 +571,22 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       resultReady = true;
       busy = false;
     });
-    _cue(p.won ? GameCue.win : p.status == 3 ? GameCue.move : GameCue.loss);
+    _cue(
+      p.won
+          ? GameCue.win
+          : p.status == 3
+          ? GameCue.move
+          : GameCue.loss,
+    );
     if (p.won) _burst(0, win: true);
   }
 
   void _togglePause() {
     if (p.ended || busy) return;
-    setState(() { paused = !paused; fruitAim = null; });
+    setState(() {
+      paused = !paused;
+      fruitAim = null;
+    });
     if (paused) {
       watch.stop();
       _musicRequested = false;
@@ -544,6 +730,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
 
   Future<void> _leave() async {
     if (busy) return;
+    if (networkGame) {
+      await widget.onLeaveMatch?.call();
+      return;
+    }
     setState(() => busy = true);
     watch.stop();
     _musicRequested = false;
@@ -559,6 +749,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
   @override
   void dispose() {
     timer?.cancel();
+    room?.removeListener(_networkChanged);
     _audioWorker?.dispose();
     effects.dispose();
     unawaited(GameFeedback.stop());
@@ -572,9 +763,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme;
     return PopScope(
-      canPop: !busy,
+      canPop: !busy && !networkGame,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && !p.ended) _save();
+        if (!didPop && networkGame && !busy) unawaited(_leave());
       },
       child: Scaffold(
         appBar: AppBar(
@@ -587,23 +779,25 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           actions: [
-            IconButton(
-              onPressed: busy ? null : _help,
-              icon: const Icon(Icons.help_outline),
-              tooltip: t('help'),
-            ),
-            IconButton(
-              onPressed: busy || p.ended ? null : _togglePause,
-              icon: Icon(
-                paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            if (!networkGame) ...[
+              IconButton(
+                onPressed: busy ? null : _help,
+                icon: const Icon(Icons.help_outline),
+                tooltip: t('help'),
               ),
-              tooltip: t('pause'),
-            ),
-            IconButton(
-              onPressed: busy || p.ended ? null : () => _restart(),
-              icon: const Icon(Icons.refresh_rounded),
-              tooltip: t('restart'),
-            ),
+              IconButton(
+                onPressed: busy || p.ended ? null : _togglePause,
+                icon: Icon(
+                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                ),
+                tooltip: t('pause'),
+              ),
+              IconButton(
+                onPressed: busy || p.ended ? null : () => _restart(),
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: t('restart'),
+              ),
+            ],
           ],
         ),
         body: SafeArea(
@@ -616,6 +810,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 22),
                   child: Column(
                     children: [
+                      if (networkGame) _matchHeader(),
                       Row(
                         children: [
                           Expanded(
@@ -645,12 +840,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                       ),
                       const SizedBox(height: 10),
                       if (p is FruitPuzzle)
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(t('goal')),
-                          const SizedBox(width: 8),
-                          const GardenArt(kind: 9, size: 44),
-                          const Text('10'),
-                        ])
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(t('goal')),
+                            const SizedBox(width: 8),
+                            const GardenArt(kind: 9, size: 44),
+                            const Text('10'),
+                          ],
+                        )
                       else if (p.objective.isNotEmpty)
                         Container(
                           width: double.infinity,
@@ -676,34 +874,55 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                           ),
                         ),
                       if (p is FruitPuzzle)
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(t('nextFruit')),
-                          const SizedBox(width: 8),
-                          GardenArt(kind: p.meta[0] - 1, size: 40),
-                        ])
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(t('nextFruit')),
+                            const SizedBox(width: 8),
+                            GardenArt(kind: p.meta[0] - 1, size: 40),
+                          ],
+                        )
                       else if (p is TrioPuzzle)
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Expanded(child: Text(t('tray'), textAlign: TextAlign.center)),
-                          for (var index = 0; index < 7; index++)
-                            Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              width: 27, height: 32,
-                              decoration: BoxDecoration(
-                                color: color.surface,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.white24),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t('tray'),
+                                textAlign: TextAlign.center,
                               ),
-                              child: index < p.aux.length
-                                  ? GardenArt(kind: p.aux[index] - 1, size: 28)
-                                  : null,
                             ),
-                          const SizedBox(width: 6),
-                        ])
+                            for (var index = 0; index < 7; index++)
+                              Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
+                                width: 27,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: color.surface,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: index < p.aux.length
+                                    ? GardenArt(
+                                        kind: p.aux[index] - 1,
+                                        size: 28,
+                                      )
+                                    : null,
+                              ),
+                            const SizedBox(width: 6),
+                          ],
+                        )
                       else if (p.detail.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            p.detail == '● GO!' ? '● ${t('go')}' : p is MatchPuzzle ? '${t('movesLeft')}: ${math.max(0, 30 - p.moves)}' : p.detail,
+                            p.detail == '● GO!'
+                                ? '● ${t('go')}'
+                                : p is MatchPuzzle
+                                ? '${t('movesLeft')}: ${math.max(0, 30 - p.moves)}'
+                                : p.detail,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
@@ -716,7 +935,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                         alignment: Alignment.center,
                         children: [
                           AbsorbPointer(
-                            absorbing: paused || busy || p.ended,
+                            absorbing: !_canInteract,
                             child: Semantics(
                               label: p.info.name(s.language.value),
                               child: LayoutBuilder(
@@ -780,22 +999,51 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                                 animation: effects,
                                 builder: (context, _) {
                                   final v = effects.value;
-                                  if (v <= 0 || v >= 1) return const SizedBox.shrink();
-                                  return Stack(alignment: Alignment.center, children: [
-                                    Positioned.fill(child: CustomPaint(painter: GardenBurstPainter(v, celebrate))),
-                                    if (scoreDelta > 0)
-                                      Transform.translate(
-                                        offset: Offset(0, -60 * v),
-                                        child: Opacity(
-                                          opacity: (1 - v).clamp(0.0,1.0).toDouble(),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-                                            decoration: BoxDecoration(color: color.primary, borderRadius: BorderRadius.circular(24)),
-                                            child: Text('+$scoreDelta', style: TextStyle(color: color.onPrimary, fontSize: 25, fontWeight: FontWeight.w900)),
+                                  if (v <= 0 || v >= 1) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Positioned.fill(
+                                        child: CustomPaint(
+                                          painter: GardenBurstPainter(
+                                            v,
+                                            celebrate,
                                           ),
                                         ),
                                       ),
-                                  ]);
+                                      if (scoreDelta > 0)
+                                        Transform.translate(
+                                          offset: Offset(0, -60 * v),
+                                          child: Opacity(
+                                            opacity: (1 - v)
+                                                .clamp(0.0, 1.0)
+                                                .toDouble(),
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 15,
+                                                    vertical: 7,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: color.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(24),
+                                              ),
+                                              child: Text(
+                                                '+$scoreDelta',
+                                                style: TextStyle(
+                                                  color: color.onPrimary,
+                                                  fontSize: 25,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  );
                                 },
                               ),
                             ),
@@ -812,10 +1060,22 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.swipe_rounded, color: color.primary, size: 23),
+                                Icon(
+                                  Icons.swipe_rounded,
+                                  color: color.primary,
+                                  size: 23,
+                                ),
                                 const SizedBox(width: 8),
-                                Flexible(child: Text(t(_swipeHint), textAlign: TextAlign.center,
-                                  style: TextStyle(color: color.primary, fontWeight: FontWeight.w700))),
+                                Flexible(
+                                  child: Text(
+                                    t(_swipeHint),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: color.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -850,7 +1110,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            if (p.canUndo)
+                            if (!networkGame && p.canUndo)
                               TextButton.icon(
                                 onPressed: paused || busy
                                     ? null
@@ -858,7 +1118,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                                 icon: const Icon(Icons.undo),
                                 label: Text(t('undo')),
                               ),
-                            if (p.canHint)
+                            if (!networkGame && p.canHint)
                               Flexible(
                                 child: Obx(
                                   () => TextButton.icon(
@@ -882,21 +1142,74 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                           ],
                         ),
                         const Divider(),
-                        TextButton.icon(
-                          onPressed: busy ? null : _help,
-                          icon: const Icon(Icons.menu_book_rounded),
-                          label: Text(t('help')),
+                        if (!networkGame)
+                          TextButton.icon(
+                            onPressed: busy ? null : _help,
+                            icon: const Icon(Icons.menu_book_rounded),
+                            label: Text(t('help')),
+                          ),
+                        Text(
+                          p.info.help(s.language.value),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            height: 1.4,
+                          ),
                         ),
-                        Text(p.info.help(s.language.value), textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white70, height: 1.4)),
-                        
-                      ] else if (resultReady)
+                      ] else if (networkGame)
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(t('mpWaitOthers')),
+                        )
+                      else if (resultReady)
                         _result(),
                     ],
                   ),
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _matchHeader() {
+    final m = room!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              Text(
+                m.isParty
+                    ? '${t('mpParty')}  ${m.round + 1}/${m.schedule.length}'
+                    : t('mpMatch'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                '${m.seconds}s  ·  ${m.sharedBoard ? (m.myTurn ? t('mpYourTurn') : t('mpTheirTurn')) : t('mpRace')}',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final player in m.players)
+                    Chip(
+                      label: Text(
+                        '${player.name}${player.id == m.localId ? " • ${t('mpYou')}" : ""}  ${m.sharedBoard ? "P${m.players.indexOf(player) + 1}" : player.score}',
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -947,15 +1260,29 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
           void drop(Offset point) {
             if (fruitAim != null) setState(() => fruitAim = null);
             if (fruitGame.meta[1] > 0) return;
-            _interact(() => fruitGame.drop((point.dx / c.maxWidth).clamp(0.0,1.0).toDouble()), cue: GameCue.drop);
+            _interact(
+              () => fruitGame.drop(
+                (point.dx / c.maxWidth).clamp(0.0, 1.0).toDouble(),
+              ),
+              cue: GameCue.drop,
+            );
           }
+
           return BoardSwipeSurface(
             key: const ValueKey('gesture-board'),
             onDrag: (_, end, _) {
-              if (_canInteract) setState(() => fruitAim = (end.dx / c.maxWidth).clamp(0.0,1.0).toDouble());
+              if (_canInteract) {
+                setState(
+                  () => fruitAim = (end.dx / c.maxWidth)
+                      .clamp(0.0, 1.0)
+                      .toDouble(),
+                );
+              }
             },
             onSwipe: (_, end, _) => drop(end),
-            onCancel: () { if (fruitAim != null && mounted) setState(() => fruitAim = null); },
+            onCancel: () {
+              if (fruitAim != null && mounted) setState(() => fruitAim = null);
+            },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapUp: (d) => drop(d.localPosition),
@@ -1074,19 +1401,23 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
                 SizedBox(
                   width: width,
                   height: height,
-                  child: _swipeGrid(cell, RepaintBoundary(
-                    child: p is NumberMerge
-                        ? _numberBoard(p as NumberMerge, cell)
-                        : GridView.builder(
-                            padding: EdgeInsets.zero,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: p.size,
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: p.cols,
+                  child: _swipeGrid(
+                    cell,
+                    RepaintBoundary(
+                      child: p is NumberMerge
+                          ? _numberBoard(p as NumberMerge, cell)
+                          : GridView.builder(
+                              padding: EdgeInsets.zero,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: p.size,
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: p.cols,
+                                  ),
+                              itemBuilder: (c, i) => _tile(i, cell),
                             ),
-                            itemBuilder: (c, i) => _tile(i, cell),
-                          ),
-                  )),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1113,9 +1444,13 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final match = p is MatchPuzzle;
     final visualSymbol = symbols.indexOf(label);
-    final cute = (p.info.id == 'match3' || p.info.id == 'memory' ||
-        p.info.id == 'triple_tile' || p.info.id == 'mahjong' ||
-        p.info.id == 'water_sort') && visualSymbol > 0;
+    final cute =
+        (p.info.id == 'match3' ||
+            p.info.id == 'memory' ||
+            p.info.id == 'triple_tile' ||
+            p.info.id == 'mahjong' ||
+            p.info.id == 'water_sort') &&
+        visualSymbol > 0;
     final child = cute
         ? GardenArt(kind: visualSymbol - 1, size: cell * .86)
         : Text(
@@ -1124,8 +1459,18 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
             maxLines: 1,
             overflow: TextOverflow.clip,
             style: TextStyle(
-              fontSize: math.min(28, cell * (label.length > 3 ? .29 : label.length > 2 ? .33 : .57)),
-              height: 1, fontWeight: FontWeight.w800, color: fg,
+              fontSize: math.min(
+                28,
+                cell *
+                    (label.length > 3
+                        ? .29
+                        : label.length > 2
+                        ? .33
+                        : .57),
+              ),
+              height: 1,
+              fontWeight: FontWeight.w800,
+              color: fg,
             ),
           );
     final visual = p.info.live || reduceMotion
@@ -1137,11 +1482,20 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
             transitionBuilder: (child, animation) => FadeTransition(
               opacity: animation,
               child: match
-                ? SlideTransition(
-                    position: Tween(begin: const Offset(0, -.72), end: Offset.zero).animate(animation),
-                    child: ScaleTransition(scale: Tween(begin: .66, end: 1.0).animate(animation), child: child),
-                  )
-                : ScaleTransition(scale: Tween(begin: .65, end: 1.0).animate(animation), child: child),
+                  ? SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, -.72),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: ScaleTransition(
+                        scale: Tween(begin: .66, end: 1.0).animate(animation),
+                        child: child,
+                      ),
+                    )
+                  : ScaleTransition(
+                      scale: Tween(begin: .65, end: 1.0).animate(animation),
+                      child: child,
+                    ),
             ),
             child: KeyedSubtree(
               key: ValueKey((label, tone, tileVersions[i] ?? 0)),
@@ -1149,17 +1503,34 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
             ),
           );
     final tile = AnimatedContainer(
-      duration: Duration(milliseconds: reduceMotion ? 0 : p.info.live ? 45 : 150),
+      duration: Duration(
+        milliseconds: reduceMotion
+            ? 0
+            : p.info.live
+            ? 45
+            : 150,
+      ),
       curve: Curves.easeOutCubic,
       margin: spacing,
       decoration: BoxDecoration(
-        color: cute ? Color.lerp(_tones[tone], const Color(0xff2b4339), .74) : _tones[tone],
+        color: cute
+            ? Color.lerp(_tones[tone], const Color(0xff2b4339), .74)
+            : _tones[tone],
         borderRadius: BorderRadius.circular(math.min(10, cell * .18)),
         border: Border.all(
-          color: selected ? Colors.white : Colors.white.withValues(alpha: tone == 0 ? .05 : .12),
+          color: selected
+              ? Colors.white
+              : Colors.white.withValues(alpha: tone == 0 ? .05 : .12),
           width: selected ? 2.3 : 1,
         ),
-        boxShadow: selected ? [BoxShadow(color: _tones[tone].withValues(alpha: .45), blurRadius: 8)] : null,
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: _tones[tone].withValues(alpha: .45),
+                  blurRadius: 8,
+                ),
+              ]
+            : null,
       ),
       child: ClipRect(
         child: Center(
@@ -1176,8 +1547,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       selected: selected,
       label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label',
       child: InkWell(
-        onTap: () => _interact(() => p.tap(i)),
-        onLongPress: () => _interact(() => p.hold(i)),
+        onTap: () => _tapCell(i),
+        onLongPress: () => _tapCell(i, hold: true),
         borderRadius: BorderRadius.circular(8),
         child: tile,
       ),
@@ -1201,8 +1572,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver, Si
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          SizedBox(width: 100, height: 100,
-            child: GardenHero(kind: p.won ? 5 : 2, celebrate: p.won)),
+          SizedBox(
+            width: 100,
+            height: 100,
+            child: GardenHero(kind: p.won ? 5 : 2, celebrate: p.won),
+          ),
           const SizedBox(height: 10),
           Text(
             t(
@@ -1250,7 +1624,13 @@ class _HexClipper extends CustomClipper<Path> {
 }
 
 class _FruitPainter extends CustomPainter {
-  _FruitPainter(this.bodies, this.cooldown, this.danger, {this.aim, required this.nextKind});
+  _FruitPainter(
+    this.bodies,
+    this.cooldown,
+    this.danger, {
+    this.aim,
+    required this.nextKind,
+  });
   final List<int> bodies;
   final int cooldown, danger, nextKind;
   final double? aim;
@@ -1271,12 +1651,21 @@ class _FruitPainter extends CustomPainter {
     }
     if (aim != null) {
       final radius = FruitPuzzle.radius(nextKind) * scale;
-      final x = (aim! * size.width).clamp(radius, size.width - radius).toDouble();
-      final guide = Paint()..color = const Color(0x99ffffff)..strokeWidth = 1.5;
+      final x = (aim! * size.width)
+          .clamp(radius, size.width - radius)
+          .toDouble();
+      final guide = Paint()
+        ..color = const Color(0x99ffffff)
+        ..strokeWidth = 1.5;
       for (var y = radius * 2; y < size.height - 8; y += 14) {
         canvas.drawLine(Offset(x, y), Offset(x, y + 6), guide);
       }
-      drawGardenFriend(canvas, Offset(x, radius + 4), radius * .8, nextKind - 1);
+      drawGardenFriend(
+        canvas,
+        Offset(x, radius + 4),
+        radius * .8,
+        nextKind - 1,
+      );
     }
     for (var i = 0; i < bodies.length; i += 5) {
       final kind = bodies[i], r = FruitPuzzle.radius(kind) * scale;
@@ -1302,11 +1691,9 @@ class _FruitPainter extends CustomPainter {
           ).createShader(Rect.fromCircle(center: center, radius: r)),
       );
       drawGardenFriend(canvas, center, r * .79, kind - 1);
-
     }
   }
 
   @override
   bool shouldRepaint(covariant _FruitPainter oldDelegate) => true;
 }
-

@@ -68,12 +68,15 @@ void main() {
 
   testWidgets('feedback settings send only enabled channels', (tester) async {
     final calls = <MethodCall>[];
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(GameFeedback.channel, (call) async {
       calls.add(call);
       return null;
     });
-    addTearDown(() => messenger.setMockMethodCallHandler(GameFeedback.channel, null));
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(GameFeedback.channel, null),
+    );
     await GameFeedback.play(GameCue.match, sound: false, haptic: false);
     expect(calls, isEmpty);
     await GameFeedback.play(GameCue.match, sound: false, haptic: true);
@@ -86,7 +89,9 @@ void main() {
     expect(calls.last.method, 'stop');
   });
 
-  testWidgets('Korean first-play guide opens and can be reopened', (tester) async {
+  testWidgets('Korean first-play guide opens and can be reopened', (
+    tester,
+  ) async {
     Get.testMode = true;
     addTearDown(Get.reset);
     final store = PlayerStore()..language.value = 1;

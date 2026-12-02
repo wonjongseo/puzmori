@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		ACF130000000000000000003 /* NearbyConnections in Frameworks */ = {isa = PBXBuildFile; productRef = ACF130000000000000000002 /* NearbyConnections */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		2851CD3DBD57198DC41566E0 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F3DF677365624AA0C07528FF /* Pods_RunnerTests.framework */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
@@ -82,6 +83,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B6B59DC1017AB57FFC1BE6E4 /* Pods_Runner.framework in Frameworks */,
+				ACF130000000000000000003 /* NearbyConnections in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +210,7 @@
 			dependencies = (
 			);
 			name = Runner;
+			packageProductDependencies = (ACF130000000000000000002 /* NearbyConnections */,);
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
@@ -242,6 +245,7 @@
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
+			packageReferences = (ACF130000000000000000001 /* Google Nearby */,);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -250,6 +254,21 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+  ACF130000000000000000001 /* Google Nearby */ = {
+    isa = XCRemoteSwiftPackageReference;
+    repositoryURL = "https://github.com/google/nearby.git";
+    requirement = {kind = revision; revision = 7a2feb7ac8ccb954554ac71c545d572c651bf347;};
+  };
+/* End XCRemoteSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+  ACF130000000000000000002 /* NearbyConnections */ = {
+    isa = XCSwiftPackageProductDependency;
+    package = ACF130000000000000000001 /* Google Nearby */;
+    productName = NearbyConnections;
+  };
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin PBXResourcesBuildPhase section */
 		331C807F294A63A400263BE5 /* Resources */ = {
