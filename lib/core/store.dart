@@ -70,7 +70,10 @@ class PlayerStore extends GetxController {
   final DatabaseFactory? _factory;
   final String? _directory;
   Database? _db;
-  final language = deviceLanguage().obs, theme = 0.obs, sound = true.obs, haptic = true.obs;
+  final language = deviceLanguage().obs,
+      theme = 0.obs,
+      sound = true.obs,
+      haptic = true.obs;
   final music = true.obs, soundInSilent = true.obs;
   final xp = 0.obs, total = 0.obs, wins = 0.obs;
   final seenGuides = <String>{}.obs;
@@ -108,9 +111,10 @@ class PlayerStore extends GetxController {
         for (final r in await _db!.query('settings'))
           r['k'] as String: r['v'] as String,
       };
-      language.value = (int.tryParse(settings['language'] ?? '') ?? deviceLanguage())
-          .clamp(0, 2)
-          .toInt();
+      language.value =
+          (int.tryParse(settings['language'] ?? '') ?? deviceLanguage())
+              .clamp(0, 2)
+              .toInt();
       theme.value = (int.tryParse(settings['theme'] ?? '') ?? 0)
           .clamp(0, 2)
           .toInt();
@@ -118,7 +122,10 @@ class PlayerStore extends GetxController {
       music.value = settings['music'] != 'false';
       soundInSilent.value = settings['soundInSilent'] != 'false';
       haptic.value = settings['haptic'] != 'false';
-      seenGuides.addAll((jsonDecode(settings['seenGuides'] ?? '[]') as List).whereType<String>());
+      seenGuides.addAll(
+        (jsonDecode(settings['seenGuides'] ?? '[]') as List)
+            .whereType<String>(),
+      );
       final f = jsonDecode(settings['favorites'] ?? '[]') as List;
       favorites.addAll(f.whereType<String>());
       recent.addAll(
@@ -158,7 +165,9 @@ class PlayerStore extends GetxController {
   }
 
   Future<void> markGuideSeen(String id) async {
-    if (seenGuides.add(id)) await setting('seenGuides', jsonEncode(seenGuides.toList()));
+    if (seenGuides.add(id)) {
+      await setting('seenGuides', jsonEncode(seenGuides.toList()));
+    }
   }
 
   Future<void> favorite(String id) async {
@@ -324,4 +333,3 @@ class PlayerStore extends GetxController {
     _completed.clear();
   }
 }
-

@@ -3,7 +3,11 @@ import 'package:flutter/widgets.dart';
 
 /// Use total finger displacement rather than release velocity. A slow swipe
 /// and a quick flick in the same direction have the same meaning.
-int? swipeDirection(Offset delta, {bool horizontalOnly = false, double threshold = 12}) {
+int? swipeDirection(
+  Offset delta, {
+  bool horizontalOnly = false,
+  double threshold = 12,
+}) {
   final x = delta.dx.abs(), y = delta.dy.abs();
   if (x < threshold && y < threshold) return null;
   if (x >= y) return delta.dx > 0 ? 1 : 3;
@@ -74,7 +78,8 @@ class _BoardRecognizer extends OneSequenceGestureRecognizer {
     _accepted = _started = false;
   }
 
-  int? get _direction => swipeDirection(_end - _start, horizontalOnly: horizontalOnly);
+  int? get _direction =>
+      swipeDirection(_end - _start, horizontalOnly: horizontalOnly);
 
   void _dispatchDrag() {
     if (!_accepted || _direction == null && !_started) return;
@@ -90,7 +95,8 @@ class _BoardRecognizer extends OneSequenceGestureRecognizer {
       _end = event.localPosition;
       if (!_accepted && _direction != null) {
         resolvePointer(event.pointer, GestureDisposition.accepted);
-      } else if (!_accepted && horizontalOnly &&
+      } else if (!_accepted &&
+          horizontalOnly &&
           (_end.dy - _start.dy).abs() >= 12 &&
           (_end.dy - _start.dy).abs() > (_end.dx - _start.dx).abs()) {
         resolvePointer(event.pointer, GestureDisposition.rejected);
@@ -104,12 +110,16 @@ class _BoardRecognizer extends OneSequenceGestureRecognizer {
         onSwipe?.call(_start, _end, direction);
       } else {
         if (_started) onCancel?.call();
-        if (!_accepted) resolvePointer(event.pointer, GestureDisposition.rejected);
+        if (!_accepted) {
+          resolvePointer(event.pointer, GestureDisposition.rejected);
+        }
       }
       stopTrackingPointer(event.pointer);
     } else if (event is PointerCancelEvent) {
       if (_started) onCancel?.call();
-      if (!_accepted) resolvePointer(event.pointer, GestureDisposition.rejected);
+      if (!_accepted) {
+        resolvePointer(event.pointer, GestureDisposition.rejected);
+      }
       stopTrackingPointer(event.pointer);
     }
   }

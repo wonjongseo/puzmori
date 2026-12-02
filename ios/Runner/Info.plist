@@ -2,6 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Find nearby friends and play puzzle games together.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Discover and connect to friends for local multiplayer games.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_puzmori._tcp</string>
+    <string>_C301DB77FC89._tcp</string>
+  </array>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>CFBundleDevelopmentRegion</key>

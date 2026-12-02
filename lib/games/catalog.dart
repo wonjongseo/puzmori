@@ -586,4 +586,3 @@ const games = <GameInfo>[
   ),
 ];
 GameInfo gameById(String id) => games.firstWhere((g) => g.id == id);
-

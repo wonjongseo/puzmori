@@ -158,7 +158,8 @@ class NumberMerge extends Puzzle {
   bool get directions => true;
   @override
   String get objective => '2048';
-  static int numberTone(int value) => value == 0 ? 0 : (value.bitLength - 1) % 8 + 1;
+  static int numberTone(int value) =>
+      value == 0 ? 0 : (value.bitLength - 1) % 8 + 1;
   @override
   int tone(int i) => numberTone(b[i]);
   int? _spawn() {
@@ -804,4 +805,3 @@ class HexPuzzle extends Puzzle {
     }
   }
 }
-

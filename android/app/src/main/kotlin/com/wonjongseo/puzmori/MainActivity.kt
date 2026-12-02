@@ -18,10 +18,25 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val playing = mutableListOf<AudioTrack>()
+    private var lanChannel: LanChannel? = null
+    private var nearbyChannel: NearbyChannel? = null
     private var musicPlayer: MediaPlayer? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        lanChannel = LanChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        nearbyChannel = NearbyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/eos_setup")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "prepare") { result.notImplemented() }
+                else try {
+                    System.loadLibrary("EOSSDK")
+                    val sdk = Class.forName("com.epicgames.mobile.eossdk.EOSSDK")
+                    val init = sdk.methods.first { it.name == "init" && it.parameterCount == 1 && it.parameterTypes[0].isAssignableFrom(javaClass) }
+                    init.invoke(null, this)
+                    result.success(cacheDir.absolutePath)
+                } catch (e: Throwable) { result.error("eos_sdk", "EOS SDK not installed or initialization failed", null) }
+            }
         volumeControlStream = AudioManager.STREAM_MUSIC
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/feedback")
             .setMethodCallHandler { call, result ->
@@ -63,6 +78,11 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        nearbyChannel?.onPermissions(requestCode, grantResults)
     }
 
     private fun playSound(wav: ByteArray) {
@@ -160,6 +180,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        lanChannel?.stop()
+        nearbyChannel?.stop()
         stopSounds()
         super.onDestroy()
     }

@@ -4,6 +4,9 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private var eosSetup: FlutterMethodChannel?
+  private var lanDiscovery: LanDiscovery?
+  private var nearbyDiscovery: NearbyDiscovery?
   private var feedbackChannel: FlutterMethodChannel?
   private var audioPlayers: [String: AVAudioPlayer] = [:]
   private var musicPlayer: AVAudioPlayer?
@@ -30,6 +33,13 @@ import UIKit
   }
 
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
+    eosSetup = FlutterMethodChannel(name: "puzmori/eos_setup", binaryMessenger: messenger)
+    eosSetup?.setMethodCallHandler { call, result in
+      guard call.method == "prepare" else { result(FlutterMethodNotImplemented); return }
+      result(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.path)
+    }
+    lanDiscovery = LanDiscovery(messenger)
+    nearbyDiscovery = NearbyDiscovery(messenger)
     let channel = FlutterMethodChannel(name: "puzmori/feedback", binaryMessenger: messenger)
     feedbackChannel = channel
     channel.setMethodCallHandler { [weak self] call, result in
@@ -148,5 +158,204 @@ import UIKit
   override func applicationWillResignActive(_ application: UIApplication) {
     stopSounds()
     super.applicationWillResignActive(application)
+  }
+}
+
+// Bonjour discovery for the direct TCP transport. All game packets are in Dart.
+private final class LanDiscovery: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+  private let channel: FlutterMethodChannel
+  private var publisher: NetService?
+  private var browser: NetServiceBrowser?
+  private var resolving: [String: NetService] = [:]
+  private var addresses: [String: String] = [:]
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "puzmori/lan", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { result(nil); return }
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "advertise":
+        self.stop()
+        guard let name = args["name"] as? String, let port = args["port"] as? Int else {
+          result(FlutterError(code: "lan", message: "Missing address", details: nil)); return
+        }
+        let service = NetService(domain: "local.", type: "_puzmori._tcp.", name: name, port: Int32(port))
+        self.publisher = service
+        service.delegate = self
+        service.publish()
+      case "discover":
+        self.stop()
+        let browser = NetServiceBrowser()
+        self.browser = browser
+        browser.delegate = self
+        browser.searchForServices(ofType: "_puzmori._tcp.", inDomain: "local.")
+      case "stop": self.stop()
+      default: result(FlutterMethodNotImplemented); return
+      }
+      result(nil)
+    }
+  }
+  func stop() {
+    publisher?.stop(); publisher = nil
+    browser?.stop(); browser = nil
+    resolving.values.forEach { $0.stop() }
+    resolving.removeAll(); addresses.removeAll()
+  }
+  func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+    guard browser === self.browser else { return }
+    resolving[service.name] = service
+    service.delegate = self
+    service.resolve(withTimeout: 6)
+  }
+  func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
+    guard browser === self.browser else { return }
+    resolving.removeValue(forKey: service.name)?.stop()
+    if let addr = addresses.removeValue(forKey: service.name) {
+      channel.invokeMethod("lost", arguments: ["id": addr])
+    }
+  }
+  func netServiceDidResolveAddress(_ sender: NetService) {
+    guard resolving[sender.name] === sender else { return }
+    for data in sender.addresses ?? [] where data.count >= MemoryLayout<sockaddr_in>.size {
+      var address = sockaddr_in()
+      _ = withUnsafeMutableBytes(of: &address) { data.copyBytes(to: $0) }
+      guard address.sin_family == sa_family_t(AF_INET) else { continue }
+      var IP = address.sin_addr
+      var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+      guard inet_ntop(AF_INET, &IP, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
+      let id = "\(String(cString: buffer)):\(sender.port)"
+      addresses[sender.name] = id
+      channel.invokeMethod("found", arguments: ["id": id, "name": sender.name])
+      return
+    }
+  }
+  func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
+    channel.invokeMethod("error", arguments: ["reason": "Local network discovery failed"])
+  }
+  func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
+    channel.invokeMethod("error", arguments: ["reason": "Local network publishing failed"])
+  }
+}
+
+import NearbyConnections
+
+/// Uses Google Nearby SDK on both platforms. BLE and LAN only, so no special
+/// hotspot entitlements or location prompts are needed on iOS.
+private final class NearbyDiscovery: NSObject, AdvertiserDelegate, DiscovererDelegate, ConnectionManagerDelegate {
+  private let channel: FlutterMethodChannel
+  private let serviceID = "com.wonjongseo.puzmori.nearby.v1"
+  private let mediums: Set<Medium> = [.ble, .wifiLAN]
+  private var manager: ConnectionManager?
+  private var advertiser: Advertiser?
+  private var discoverer: Discoverer?
+  private var pending: [String: (Bool) -> Void] = [:]
+  private var peers = Set<String>()
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "puzmori/nearby", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { result(nil); return }
+      let args = call.arguments as? [String: Any] ?? [:]
+      let id = args["id"] as? String ?? ""
+      let completion: (Error?) -> Void = { error in
+        DispatchQueue.main.async {
+          if let error = error { result(FlutterError(code: "nearby", message: error.localizedDescription, details: nil)) }
+          else { result(nil) }
+        }
+      }
+      switch call.method {
+      case "host", "discover":
+        self.stop()
+        let manager = ConnectionManager(serviceID: self.serviceID, strategy: .star)
+        self.manager = manager
+        manager.delegate = self
+        if call.method == "host" {
+          let advertiser = Advertiser(connectionManager: manager)
+          self.advertiser = advertiser
+          advertiser.delegate = self
+          advertiser.startAdvertising(using: Data((args["name"] as? String ?? "Puzmori").utf8), mediums: self.mediums, completionHandler: completion)
+        } else {
+          let discoverer = Discoverer(connectionManager: manager)
+          self.discoverer = discoverer
+          discoverer.delegate = self
+          discoverer.startDiscovery(mediums: self.mediums, completionHandler: completion)
+        }
+      case "join":
+        guard let discoverer = self.discoverer else { result(FlutterError(code: "join", message: "Search first", details:nil));return }
+        discoverer.requestConnection(to: id, using: Data("Puzmori".utf8), mediums: self.mediums, completionHandler: completion)
+      case "confirm":
+        self.pending.removeValue(forKey: id)?(args["accept"] as? Bool == true)
+        result(nil)
+      case "send":
+        guard let manager = self.manager, let raw = args["data"] as? String, raw.utf8.count <= 16384 else {
+          result(FlutterError(code: "send", message: "Invalid packet", details:nil));return
+        }
+        _ = manager.send(Data(raw.utf8), to: [id], completionHandler: completion)
+      case "disconnect":
+        self.manager?.disconnect(from: id)
+        result(nil)
+      case "stop":
+        self.stop(); result(nil)
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+  func stop() {
+    pending.values.forEach { $0(false) }; pending.removeAll()
+    advertiser?.stopAdvertising(); discoverer?.stopDiscovery()
+    for id in peers { manager?.disconnect(from: id) }
+    peers.removeAll()
+    advertiser = nil; discoverer = nil; manager = nil
+  }
+  func discoverer(_ discoverer: Discoverer, didFind endpointID: EndpointID, with context: Data) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, self.discoverer === discoverer, let name = String(data: context, encoding: .utf8) else { return }
+      self.channel.invokeMethod("found", arguments: ["id": endpointID,"name": name])
+    }
+  }
+  func discoverer(_ discoverer: Discoverer, didLose endpointID: EndpointID) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, self.discoverer === discoverer else { return }
+      self.channel.invokeMethod("lost", arguments: ["id": endpointID])
+    }
+  }
+  func advertiser(_ advertiser: Advertiser, didReceiveConnectionRequestFrom endpointID: EndpointID, with context: Data, connectionRequestHandler: @escaping (Bool) -> Void) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, self.advertiser === advertiser else {connectionRequestHandler(false);return}
+      connectionRequestHandler(self.pending.count + self.peers.count < 3)
+    }
+  }
+  func connectionManager(_ connectionManager: ConnectionManager, didReceive verificationCode: String, from endpointID: EndpointID, verificationHandler: @escaping (Bool) -> Void) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, self.manager === connectionManager else {verificationHandler(false);return}
+      self.pending[endpointID] = verificationHandler
+      self.channel.invokeMethod("verify", arguments: ["id": endpointID,"code":verificationCode])
+    }
+  }
+  func connectionManager(_ connectionManager: ConnectionManager, didReceive data: Data, withID payloadID: PayloadID, from endpointID: EndpointID) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, self.manager === connectionManager, data.count <= 16384, let raw = String(data:data,encoding:.utf8) else {return}
+      self.channel.invokeMethod("message", arguments:["id":endpointID,"data":raw])
+    }
+  }
+  func connectionManager(_ connectionManager: ConnectionManager, didReceive stream: InputStream, withID payloadID: PayloadID, from endpointID: EndpointID, cancellationToken token: CancellationToken) { stream.close() }
+  func connectionManager(_ connectionManager: ConnectionManager, didStartReceivingResourceWithID payloadID: PayloadID, from endpointID: EndpointID, at localURL: URL, withName name: String, cancellationToken token: CancellationToken) {}
+  func connectionManager(_ connectionManager: ConnectionManager, didReceiveTransferUpdate update: TransferUpdate, from endpointID: EndpointID, forPayload payloadID: PayloadID) {}
+  func connectionManager(_ connectionManager: ConnectionManager, didChangeTo state: ConnectionState, for endpointID: EndpointID) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, self.manager === connectionManager else {return}
+      switch state {
+      case .connecting: break
+      case .connected:
+        self.peers.insert(endpointID)
+        self.channel.invokeMethod("connected",arguments:["id":endpointID])
+      case .disconnected, .rejected:
+        self.pending.removeValue(forKey:endpointID)
+        self.peers.remove(endpointID)
+        self.channel.invokeMethod("disconnected",arguments:["id":endpointID])
+      @unknown default: break
+      }
+    }
   }
 }

@@ -1,9 +1,19 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 
-enum GameCue { select, move, match, win, loss, hint, swipe, drop, bounce, ready }
+enum GameCue {
+  select,
+  move,
+  match,
+  win,
+  loss,
+  hint,
+  swipe,
+  drop,
+  bounce,
+  ready,
+}
 
 /// Short original synthesized chimes. No external media or audio dependency.
 class GameFeedback {
@@ -18,7 +28,12 @@ class GameFeedback {
       GameCue.select => [(659.25, .075)],
       GameCue.move => [(523.25, .075), (783.99, .09)],
       GameCue.match => [(659.25, .08), (880.0, .08), (1046.5, .15)],
-      GameCue.win => [(523.25, .12), (659.25, .12), (783.99, .12), (1046.5, .32)],
+      GameCue.win => [
+        (523.25, .12),
+        (659.25, .12),
+        (783.99, .12),
+        (1046.5, .32),
+      ],
       GameCue.loss => [(440.0, .13), (329.63, .24)],
       GameCue.hint => [(783.99, .09), (1046.5, .18)],
       GameCue.swipe => [(740.0, .055), (554.37, .10)],
@@ -26,13 +41,17 @@ class GameFeedback {
       GameCue.bounce => [(587.33, .045), (880.0, .085)],
       GameCue.ready => [(523.25, .08), (659.25, .09), (783.99, .14)],
     };
-    final length = notes.fold<int>(0, (n, a) => n + (a.$2 * sampleRate).round());
+    final length = notes.fold<int>(
+      0,
+      (n, a) => n + (a.$2 * sampleRate).round(),
+    );
     final data = ByteData(44 + length * 2);
     void ascii(int start, String value) {
       for (var i = 0; i < value.length; i++) {
         data.setUint8(start + i, value.codeUnitAt(i));
       }
     }
+
     ascii(0, 'RIFF');
     data.setUint32(4, data.lengthInBytes - 8, Endian.little);
     ascii(8, 'WAVEfmt ');
@@ -50,12 +69,17 @@ class GameFeedback {
       final count = (duration * sampleRate).round();
       for (var i = 0; i < count; i++) {
         final time = i / sampleRate;
-        final envelope = math.min(1.0, time / .006) *
+        final envelope =
+            math.min(1.0, time / .006) *
             math.min(1.0, (duration - time) / .018) *
             math.exp(-1.65 * time / duration);
         final phase = 2 * math.pi * frequency * time;
-        final value = (math.sin(phase) + .22 * math.sin(phase * 2.0) +
-            .08 * math.sin(phase * 3.0)) * envelope * 18500;
+        final value =
+            (math.sin(phase) +
+                .22 * math.sin(phase * 2.0) +
+                .08 * math.sin(phase * 3.0)) *
+            envelope *
+            18500;
         data.setInt16(offset, value.round(), Endian.little);
         offset += 2;
       }
@@ -63,11 +87,18 @@ class GameFeedback {
     return data.buffer.asUint8List();
   });
 
-  static Future<void> play(GameCue cue, {required bool sound, required bool haptic, bool playInSilent = true}) async {
+  static Future<void> play(
+    GameCue cue, {
+    required bool sound,
+    required bool haptic,
+    bool playInSilent = true,
+  }) async {
     if (!sound && !haptic) return;
     try {
       await channel.invokeMethod<void>('play', {
-        'cue': cue.name, 'sound': sound ? wave(cue) : null, 'haptic': haptic,
+        'cue': cue.name,
+        'sound': sound ? wave(cue) : null,
+        'haptic': haptic,
         'playInSilent': playInSilent,
       });
     } on MissingPluginException {
@@ -83,7 +114,12 @@ class GameFeedback {
     if (haptic) {
       final vibration = switch (cue) {
         GameCue.select => HapticFeedback.selectionClick(),
-        GameCue.move || GameCue.hint || GameCue.swipe || GameCue.drop || GameCue.bounce || GameCue.ready => HapticFeedback.lightImpact(),
+        GameCue.move ||
+        GameCue.hint ||
+        GameCue.swipe ||
+        GameCue.drop ||
+        GameCue.bounce ||
+        GameCue.ready => HapticFeedback.lightImpact(),
         GameCue.match => HapticFeedback.mediumImpact(),
         GameCue.win || GameCue.loss => HapticFeedback.heavyImpact(),
       };
@@ -95,14 +131,24 @@ class GameFeedback {
   /// Bundled original audio; no network, plugin or remote media required.
   /// A generation token prevents a late asset load from starting music after
   /// a pause, close, advertisement or newer request.
-  static Future<void> startMusic({required bool arcade, bool playInSilent = true}) async {
+  static Future<void> startMusic({
+    required bool arcade,
+    bool playInSilent = true,
+  }) async {
     final request = ++_musicRequest;
     final path = 'assets/audio/${arcade ? 'playful' : 'garden'}.m4a';
     try {
-      final data = await _musicBytes.putIfAbsent(path, () => rootBundle.load(path));
+      final data = await _musicBytes.putIfAbsent(
+        path,
+        () => rootBundle.load(path),
+      );
       if (request != _musicRequest) return;
       await channel.invokeMethod<void>('startMusic', {
-        'track': path, 'bytes': data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        'track': path,
+        'bytes': data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        ),
         'playInSilent': playInSilent,
       });
     } on MissingPluginException {
