@@ -90,10 +90,10 @@ flutter build ipa --release --dart-define=ADMOB_TEST_MODE=true
 - 스토어 제출 전 실제 접근 가능한 개인정보 처리방침 URL을 게시하고 앱/스토어에 연결한다. 이 문서는 법률 자문이나 배포용 최종 정책이 아니다.
 
 ## QA 출시 게이트
-- [x] Flutter/Dart 정적 분석
-- [x] 50개 규칙 엔진 생성/랜덤 입력/저장 복구
-- [x] 50개 화면 360×720 렌더링 위젯 테스트
-- [x] 실제 SQLite 재실행 복구/중복 XP 테스트
+- [ ] 최신 코드 Flutter/Dart 정적 분석(기존 버전 통과 이력만 있음)
+- [ ] 최신 코드 50개 규칙 엔진 생성/랜덤 입력/저장 복구 회귀
+- [ ] 최신 코드 50개 화면 360×720 렌더링 회귀
+- [ ] 최신 코드 SQLite 재실행 복구/중복 XP 회귀
 - [ ] Android APK/AAB 및 iOS 실기기/서명된 IPA
 - [ ] 각 게임의 인터랙션/승패/레벨 다양성 및 60fps 실기기 QA
 - [ ] 모든 언어의 폰트/레이아웃 및 접근성 QA
@@ -108,3 +108,20 @@ flutter build ipa --release --dart-define=ADMOB_TEST_MODE=true
 - [ ] Google Nearby 관련 권한 및 데이터 처리, 닉네임·주소 공유 사실을 개인정보 처리방침 및 플랫폼 데이터 공개 항목에 반영.
 - 앱 용량 문제로 EOS SDK와 인터넷 대전은 제거했다. 향후 앱 크기와 무료 정책을 검토해 재도입 가능. 기존 설치 파일은 로컬에서 삭제하고 Flutter/CocoaPods를 다시 빌드한다.
 - [ ] 변경 후 분석·자동 테스트·APK/AAB/IPA 빌드 및 용량 비교. 현재 미검증.
+
+
+## 2026-12-03 출시 준비 갱신
+- [STORE_LISTING.md](STORE_LISTING.md) 5개 언어 스토어 등록 초안, [RELEASE_COMPLIANCE.md](RELEASE_COMPLIANCE.md) 데이터 공개·웹 게시·광고·빌드 체크리스트 참고.
+- 앱 설정에 개인정보 처리방침 5개 언어 및 웹 링크 추가. 웹 페이지 및 app-ads.txt는 별도 기존 사이트 저장소 feat/puzmori-release-site 브랜치에 준비(게시 전), 앱 저장소 docs/release-site에 원본 보존.
+- CI 실행 47126251902에서 Android Gradle 8.14, iOS 자동 SwiftPM migration, Dart format 실패 확인. Flutter 3.50용 도구 버전 및 CI 수정, iOS 최소 15.0(Flutter 요구). 현재 재검증 필요. 앱의 수동 Nearby Swift Package는 유지. GitHub Actions 결과에서 최신 커밋의 분석·테스트·Android 및 iOS 빌드 성공을 확인해야 한다.
+- 신규 iOS 앱 업로드 Xcode 26+ / SDK 26+, Android target API 36 이상 확인. 실제 스토어 서명·정책·신고·웹 게시 및 광고 계정 승인은 개발자 환경에서 완료한다.
+
+
+## 1.4.0-dev 추가 검증
+- 이전 fix/release-ci에서 Dart 분석 통과 및 98개 테스트 통과 이력은 있으나 포맷 실패, Android 광고 SDK/Gradle 9 비호환 빌드 실패가 있었다. 이번 브랜치는 google_mobile_ads 8.0.0, AGP 9.2.1, Gradle 9.4.1로 설정을 변경했으며 검증 완료가 아니다.
+- flutter pub get / dart format lib test / flutter analyze / flutter test 후 pubspec.lock 변경을 반영한다. CocoaPods 잠금에 기존 광고 SDK가 남아 pod install이 실패하면 정확한 충돌 Pod를 확인해 업데이트하고 다시 빌드한다.
+- 매치3 별 연쇄 및 무한 종료, 스테이지 이동, 2층 마작, 기하 탱그램, 3개 노노그램 크기, 정렬 색수, 체스 정답, 벽돌/핀볼 목숨·보너스와 저장 회귀를 검증한다.
+- 연습 모드에서 광고·XP·기록이 발생하지 않는지, BGM 전환 및 무음, 고대비, iPad 공유, 재대결, Android/iOS 알림 허용/거부/취소/재부팅/시각 변경, 스토어 평가 요청을 실제 기기에서 확인한다.
+- 알림은 사용자가 활성화할 때 권한을 요청하며 19시 현지 시간 기준 로컬 예약(정확한 시각 보장 없음), 스토어 공유와 평가 기능은 OS/스토어 서비스를 사용한다. 알림 언어는 활성화 시 설정 언어를 사용한다. 실제 SDK·스토어 개인정보 공개와 정책 페이지 검토 필요.
+- 광고 제거 상품은 미구현 상태다. 상품 등록·가격·구매/복원·환불 및 영수증 검증·광고 entitlement 연동이 완료되기 전 구매 버튼을 노출하지 않는다.
+- 최신 자동 테스트 및 Android/iOS 실제 빌드 결과는 미확인. 실기기만 남았다고 판단하지 않는다.

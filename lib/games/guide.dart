@@ -6,11 +6,11 @@ import 'catalog.dart';
 /// A second, game-specific explanation accompanies the catalog rules.
 const guideTips = <String, List<String>>{
   'match3': [
-    'Tap two neighbors or swipe one tile toward another. Create a horizontal or vertical line; new pieces fall into the gaps.',
-    '이웃한 두 칸을 누르거나 타일을 옆으로 밀어요. 가로·세로로 맞추면 새로운 조각이 위에서 내려와요.',
-    '隣の2マスを押すかタイルをスワイプ。縦横にそろえると上から新しいピースが落ちます。',
-    "点击两个相邻方块或将一个滑向另一个。横竖连成一线，新方块会落下填补空位。",
-    "Toca dos fichas vecinas o desliza una hacia otra. Forma una línea horizontal o vertical; caerán nuevas piezas.",
+    "Swap adjacent tiles or swipe to match at least three. Four in a line create a star; match a star to clear its row and column. Choose a goal or endless mode.",
+    "이웃한 타일을 교환하거나 밀어 3개 이상 맞추세요. 한 줄에 4개를 맞추면 별이 생기고, 별을 맞추면 가로·세로가 제거돼요. 목표 또는 무한 모드를 선택하세요.",
+    "隣のタイルを交換して3個以上そろえます。4個で星ができ、星をそろえると縦横が消えます。目標または無限モードを選べます。",
+    "交换相邻方块，连成至少三个。四个成线生成星星，消除星星可清除整行整列。可选择目标或无尽模式。",
+    "Intercambia fichas vecinas para unir tres o más. Cuatro en línea crean una estrella; al combinarla se limpia su fila y columna. Elige objetivo o modo infinito.",
   ],
   'block': [
     'Use the numbered piece buttons and rotate ↻. Leave space for larger pieces; aim for 1000 points.',
@@ -55,11 +55,11 @@ const guideTips = <String, List<String>>{
     "El número indica minas cercanas, incluidas las diagonales. Marca las minas conocidas con banderas.",
   ],
   'nonogram': [
-    'Clues describe consecutive filled runs separated by at least one empty square. Compare rows with columns.',
-    '단서는 연속으로 칠할 칸 수이며 묶음 사이는 한 칸 이상 비어요. 행과 열을 비교해요.',
-    '数字は連続して塗るマス数、まとまりの間は1マス以上空きます。行と列を比較しましょう。',
-    "线索表示连续填色的格数，各组间至少空一格。比较行与列。",
-    "Las pistas indican grupos de casillas consecutivas separados por al menos un hueco. Compara filas y columnas.",
+    "Compare row and column clues. Runs of filled cells are separated by at least one empty cell. Choose 5, 7 or 10 squares per side.",
+    "행과 열의 숫자를 비교하세요. 연속 칸 묶음 사이는 한 칸 이상 비어요. 5·7·10칸 보드를 선택할 수 있어요.",
+    "行と列の数字を比較します。塗るまとまりの間は1マス以上空きます。5・7・10マスを選べます。",
+    "比较行列线索，填色区段之间至少留一格。可选5、7或10格棋盘。",
+    "Compara las pistas de filas y columnas. Separa los grupos con al menos una casilla vacía. Elige 5, 7 o 10 por lado.",
   ],
   'memory': [
     'If two cards differ, remember their positions before they turn back.',
@@ -160,11 +160,11 @@ const guideTips = <String, List<String>>{
     "Toca las casillas vecinas de una en una. Completa cada pareja antes de otra ruta.",
   ],
   'tangram': [
-    'Select a numbered piece, inspect its shape preview, rotate ↻, and tap its top-left destination.',
-    '번호로 조각을 선택하고 모양을 확인한 뒤 ↻로 돌려 왼쪽 위 위치를 눌러요.',
-    '番号でピースを選び形を確認、↻で回し左上の配置先を押します。',
-    "选择编号拼块，查看形状预览，按↻旋转，点击目标左上角。",
-    "Elige una pieza numerada, mira su forma, gira con ↻ y toca su destino superior izquierdo.",
+    "Choose a piece, rotate or flip it, then tap the grid to fill the silhouette without overlaps. Older boards use block pieces.",
+    "조각을 고르고 회전·반전한 뒤 격자를 눌러 겹치지 않게 실루엣을 채우세요. 이전 저장판은 블록 조각을 사용해요.",
+    "ピースを選び回転・反転して、重ならないよう輪郭を埋めます。旧盤面はブロック式です。",
+    "选择拼块，旋转或翻转，再点击网格填满轮廓且不重叠。旧存档采用方块。",
+    "Elige, gira o refleja la pieza y toca la cuadrícula para completar la silueta sin superponer. Los tableros antiguos usan bloques.",
   ],
   'shikaku': [
     'A clue 6 could cover a 2×3 rectangle or a 1×6 rectangle. Rectangles cannot overlap.',
@@ -188,11 +188,11 @@ const guideTips = <String, List<String>>{
     "El descarte aparece junto a la cantidad de cartas del mazo. Toca un valor válido o el mazo si hace falta.",
   ],
   'mahjong': [
-    'Choose one edge tile, then its equal partner. Full rows open up as tiles are removed.',
-    '가장자리 타일을 선택한 뒤 같은 짝을 눌러요. 제거하면 새로운 타일이 열려요.',
-    '端の牌を選び同じ牌を押します。消すと次の牌が開きます。',
-    "选一张边缘牌，再选相同的伙伴。移除牌后会打开整行。",
-    "Elige una ficha de borde y luego su pareja. Al retirarlas se abren filas.",
+    "Match identical tiles with a free side. In two-layer mode, remove the top tiles to reveal those underneath.",
+    "좌우 한쪽이 열린 같은 패를 맞추세요. 2층 모드에서는 위의 패를 제거하면 아래 패가 나타나요.",
+    "左右どちらかが空いた同じ牌を合わせます。2層モードでは上の牌を取ると下の牌が現れます。",
+    "配对至少一侧空闲的相同牌。双层模式移除上层牌后露出下层牌。",
+    "Empareja fichas iguales con un lado libre. En dos capas, retira las superiores para descubrir las inferiores.",
   ],
   'dice_merge': [
     'Tap neighboring dice or swipe. Long lines and chain reactions earn more points; target 900.',
@@ -230,11 +230,11 @@ const guideTips = <String, List<String>>{
     "Toca un cuenco de tu lado. Mira los contadores de semillas y procura recoger más.",
   ],
   'chess': [
-    'Select a white piece, then its destination. Find the move that leaves the black king no escape.',
-    '백 말과 도착 칸을 차례로 눌러요. 흑 킹이 피할 수 없는 한 수를 찾으세요.',
-    '白の駒と移動先を順に押します。黒のキングが逃げられない一手を探しましょう。',
-    "选择白棋及其目的地。找到让黑王无路可逃的走法。",
-    "Elige una pieza blanca y su destino. Encuentra una jugada que deje al rey negro sin escapatoria.",
+    "Find the unique checkmate in one move using the king and queen or rook. Tap a piece and its destination.",
+    "킹과 퀸 또는 룩으로 한 수 체크메이트를 찾아요. 기물과 목적지를 차례로 누르세요.",
+    "キングとクイーンまたはルークで一手詰めを探します。駒と移動先をタップ。",
+    "用王与后或车一步将死。点击棋子，再点击目标格。",
+    "Encuentra el mate en una jugada con rey y dama o torre. Toca la pieza y su destino.",
   ],
   'word_search': [
     'The word list uses English intentionally. Tap the first and last letters; check all listed words.',
@@ -362,8 +362,9 @@ Future<bool> showGameGuide(
   GameInfo info,
   int lang, {
   bool intro = false,
+  Future<void> Function()? onPractice,
 }) async {
-  return await showModalBottomSheet<bool>(
+  final result = await showModalBottomSheet<int>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -427,18 +428,28 @@ Future<bool> showGameGuide(
                   ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () => Navigator.pop(c, true),
+                  onPressed: () => Navigator.pop(c, 1),
                   icon: Icon(
                     intro ? Icons.play_arrow_rounded : Icons.check_rounded,
                   ),
                   label: Text(tr(intro ? 'startGame' : 'confirm', lang)),
                 ),
+                if (onPractice != null)
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.pop(c, 2),
+                    icon: const Icon(Icons.school_outlined),
+                    label: Text(tr('practiceMode', lang)),
+                  ),
               ],
             ),
           ),
         ),
-      ) ??
-      false;
+      );
+  if (result == 2) {
+    await onPractice?.call();
+    return false;
+  }
+  return result == 1;
 }
 
 class _GuideStep extends StatelessWidget {

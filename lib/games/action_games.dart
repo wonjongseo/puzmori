@@ -2,7 +2,7 @@ part of 'engine.dart';
 
 /// Small deterministic tick-based arcade engines. The screen controls the lifecycle.
 class LivePuzzle extends Puzzle {
-  LivePuzzle(GameInfo info, int seed)
+  LivePuzzle(GameInfo info, int seed, {this.difficulty = 1})
     : super(
         info,
         seed,
@@ -28,17 +28,18 @@ class LivePuzzle extends Puzzle {
         break;
       case 'brick_breaker':
       case 'pinball':
-        aux = List.generate(
-          size,
-          (i) => info.id == 'brick_breaker'
-              ? (i ~/ cols >= 1 && i ~/ cols <= 3 ? 1 : 0)
-              : (i ~/ cols >= 2 &&
-                        i ~/ cols <= 7 &&
-                        (i ~/ cols + i % cols) % 4 == 0
-                    ? 1
-                    : 0),
-        );
-        meta = [cols ~/ 2, (rows - 3) * cols + cols ~/ 2, 1, -1];
+        aux = List.generate(size, (i) {
+          final row = i ~/ cols, col = i % cols;
+          if (info.id == 'brick_breaker') {
+            if (row < 1 || row > difficulty.clamp(1, 3).toInt() + 2) return 0;
+            if (difficulty >= 2 && (row + col + seed % 3) % 5 == 0) return 0;
+            if ((row * 3 + col + seed % 11) % 11 == 0) return 3;
+            return row == 1 || difficulty >= 3 && row <= 2 ? 2 : 1;
+          }
+          if (row < 2 || row > 7 || (row + col + seed % 4) % 4 != 0) return 0;
+          return (row + col) % 3 == 0 ? 2 : 1;
+        });
+        meta = [cols ~/ 2, (rows - 3) * cols + cols ~/ 2, 1, -1, 3, 0];
         break;
       case 'reaction':
       case 'duel':
@@ -54,6 +55,12 @@ class LivePuzzle extends Puzzle {
     }
     _render();
   }
+  final int difficulty;
+  bool get paddleGame => info.id == 'brick_breaker' || info.id == 'pinball';
+  int get paddleHalfWidth => meta.length >= 6 && meta[5] > 0 ? 2 : 1;
+  int get lives => meta.length >= 5 ? meta[4] : 1;
+  int get pinTarget => difficulty >= 3 ? 180 : difficulty == 2 ? 140 : 100;
+
   int _food() {
     final spaces = [
       for (var i = 0; i < size; i++)
@@ -71,8 +78,8 @@ class LivePuzzle extends Puzzle {
   @override
   String get objective => switch (info.id) {
     'snake' => '200',
-    'brick_breaker' => '${aux.where((v) => v == 1).length} ▦',
-    'pinball' => '100',
+    'brick_breaker' => '${aux.where((v) => v > 0).length} ▦',
+    'pinball' => '$score/$pinTarget',
     'reaction' => '$moves/5',
     'duel' => 'P1 ${meta[2]} : ${meta[3]} P2',
     'rhythm' => '$score/20',
@@ -82,7 +89,7 @@ class LivePuzzle extends Puzzle {
   @override
   String get detail => info.id == 'reaction' || info.id == 'duel'
       ? (meta[1] == 1 ? '● GO!' : '…')
-      : '';
+      : paddleGame ? '${List.filled(lives.clamp(0, 3).toInt(), '♥').join()}${paddleHalfWidth > 1 ? '  ↔' : ''}' : '';
   @override
   bool get canHint => false;
   void _render() {
@@ -97,8 +104,8 @@ class LivePuzzle extends Puzzle {
       b = List.of(aux);
       if (valid(meta[1])) b[meta[1]] = 3;
       for (
-        var c = math.max(0, meta[0] - 1);
-        c <= math.min(cols - 1, meta[0] + 1);
+        var c = math.max(0, meta[0] - paddleHalfWidth);
+        c <= math.min(cols - 1, meta[0] + paddleHalfWidth);
         c++
       ) {
         b[(rows - 1) * cols + c] = 2;
@@ -137,6 +144,11 @@ class LivePuzzle extends Puzzle {
           : b[i] == 1
           ? '■'
           : '';
+    }
+    if (paddleGame) {
+      if (i == meta[1]) return '●';
+      if (i ~/ cols == rows - 1 && (i % cols - meta[0]).abs() <= paddleHalfWidth) return '▬';
+      return switch (aux[i]) { 1 => '▪', 2 => '◆', 3 => '✦', _ => '' };
     }
     return b[i] == 3
         ? '●'
@@ -277,23 +289,44 @@ class LivePuzzle extends Puzzle {
         break;
       case 'brick_breaker':
       case 'pinball':
+        if (meta.length < 6) meta.addAll([1, 0]); // legacy save
+        if (meta[5] > 0) meta[5]--;
         var r = meta[1] ~/ cols, c = meta[1] % cols, dx = meta[2], dy = meta[3];
         if (c + dx < 0 || c + dx >= cols) dx = -dx;
         if (r + dy < 0) dy = -dy;
         if (r + dy >= rows - 1) {
-          if ((c + dx - meta[0]).abs() <= 1) {
+          final offset = c + dx - meta[0];
+          if (offset.abs() <= paddleHalfWidth) {
             dy = -1;
+            if (offset != 0) dx = offset.sign;
+            if (c + dx < 0 || c + dx >= cols) dx = -dx;
           } else {
-            lose();
+            meta[4]--;
+            if (meta[4] <= 0) {
+              lose();
+              break;
+            }
+            meta[1] = (rows - 3) * cols + meta[0];
+            meta[2] = random(2) == 0 ? -1 : 1;
+            meta[3] = -1;
+            _render();
             break;
           }
         }
         final next = (r + dy) * cols + c + dx;
         if (valid(next) && aux[next] > 0) {
           if (info.id == 'brick_breaker') {
-            aux[next] = 0;
+            if (aux[next] == 3) {
+              aux[next] = 0;
+              meta[5] = 45;
+              score += 30;
+            } else {
+              aux[next]--;
+              score += 10;
+            }
+          } else {
+            score += aux[next] == 2 ? 20 : 10;
           }
-          score += 10;
           dy = -dy;
         }
         r += dy;
@@ -309,7 +342,7 @@ class LivePuzzle extends Puzzle {
         _render();
         if (info.id == 'brick_breaker'
             ? aux.every((v) => v == 0)
-            : score >= 100) {
+            : score >= pinTarget) {
           win();
         }
         break;

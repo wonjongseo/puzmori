@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 
@@ -11,6 +12,7 @@ import 'core/garden_art.dart';
 import 'core/store.dart';
 import 'core/progression.dart';
 import 'core/support.dart';
+import 'core/privacy_policy.dart';
 import 'core/text.dart';
 import 'games/catalog.dart';
 import 'games/guide.dart';
@@ -170,6 +172,15 @@ class _GardenHomeState extends State<GardenHome> {
           info,
           s.language.value,
           intro: true,
+          onPractice: () async {
+            if (!mounted) return;
+            await Get.to<void>(() => PlayScreen(
+              session: s.start(info, difficulty: info.id == 'tangram' ? 2 : 1),
+              store: s,
+              ads: ads,
+              practice: true,
+            ));
+          },
         );
         if (!accepted || !mounted) return;
         await s.markGuideSeen(info.id);
@@ -181,9 +192,9 @@ class _GardenHomeState extends State<GardenHome> {
         if (!await _confirm(t('restartConfirm'))) return;
         session = null;
       }
-      var difficulty = 1;
+      var difficulty = info.id == 'tangram' && day == null ? 2 : 1;
       if (session == null &&
-          (info.id == 'sudoku' || info.id == 'minesweeper') &&
+          (info.id == 'sudoku' || info.id == 'minesweeper' || info.id == 'nonogram') &&
           day == null) {
         if (!mounted) return;
         final value = await showDialog<int>(
@@ -191,11 +202,18 @@ class _GardenHomeState extends State<GardenHome> {
           builder: (c) => SimpleDialog(
             title: Text(t('difficulty')),
             children: [
-              for (var i = 0; i < 3; i++)
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(c, i),
-                  child: Text(t(['easy', 'normal', 'hard'][i])),
-                ),
+              if (info.id == 'nonogram')
+                for (final option in [(1, '5 × 5'), (2, '7 × 7'), (3, '10 × 10')])
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(c, option.$1),
+                    child: Text(option.$2),
+                  )
+              else
+                for (var i = 0; i < 3; i++)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(c, i),
+                    child: Text(t(['easy', 'normal', 'hard'][i])),
+                  ),
             ],
           ),
         );
@@ -848,6 +866,46 @@ class _GardenHomeState extends State<GardenHome> {
             ),
           ),
         const SizedBox(height: 24),
+        _section(t('friendsCollection')),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 12,
+              children: [
+                for (var i = 0; i < gardenColors.length; i++)
+                  Builder(builder: (context) {
+                    final requiredXp = i * 200;
+                    final unlocked = s.xp.value >= requiredXp;
+                    return Semantics(
+                      label: '${t('friendsCollection')} ${i + 1}, ${t(unlocked ? 'friendUnlocked' : 'friendLocked')}, $requiredXp XP',
+                      child: SizedBox(
+                        width: 84,
+                        child: Column(
+                          children: [
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Opacity(
+                                  opacity: unlocked ? 1 : .24,
+                                  child: GardenArt(kind: i, size: 66),
+                                ),
+                                if (!unlocked) const Icon(Icons.lock_outline_rounded),
+                              ],
+                            ),
+                            Text('${i + 1} · $requiredXp XP', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
         _section(t('achievements')),
         Card(child: Column(children: [
           _achievement(t('firstWin'), s.wins.value >= 1),
@@ -911,8 +969,26 @@ class _GardenHomeState extends State<GardenHome> {
       Text(label, style: const TextStyle(fontSize: 12, color: Colors.white60)),
     ],
   );
+  Future<bool> _setReminder(bool enabled) async {
+    try {
+      final ok = await const MethodChannel('puzmori/support')
+          .invokeMethod<bool>('setReminder', {
+            'enabled': enabled,
+            'title': 'Puzmori',
+            'body': t('reminderBody'),
+          }).timeout(const Duration(seconds: 45));
+      if (ok != true) return false;
+      s.reminderEnabled.value = enabled;
+      await s.setting('reminderEnabled', '$enabled');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _settings() async {
     final musicPreview = false.obs;
+    final reminderBusy = false.obs;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -997,6 +1073,30 @@ class _GardenHomeState extends State<GardenHome> {
                     },
                   ),
                 SwitchListTile(
+                  title: Text(t('dailyReminder')),
+                  subtitle: Text(t('reminderNote')),
+                  value: s.reminderEnabled.value,
+                  onChanged: reminderBusy.value ? null : (v) async {
+                    reminderBusy.value = true;
+                    final ok = await _setReminder(v);
+                    reminderBusy.value = false;
+                    if (!ok && c.mounted) {
+                      ScaffoldMessenger.of(c).showSnackBar(
+                        SnackBar(content: Text(t('reminderDenied'))),
+                      );
+                    }
+                  },
+                ),
+                SwitchListTile(
+                  title: Text(t('contrastBoard')),
+                  subtitle: Text(t('contrastBoardNote')),
+                  value: s.highContrast.value,
+                  onChanged: (v) {
+                    s.highContrast.value = v;
+                    unawaited(s.setting('highContrast', '$v'));
+                  },
+                ),
+                SwitchListTile(
                   title: Text(t('haptic')),
                   value: s.haptic.value,
                   onChanged: (v) {
@@ -1079,6 +1179,12 @@ class _GardenHomeState extends State<GardenHome> {
                   onTap: () => showSupport(c, s.language.value, bug: false),
                 ),
                 const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.policy_outlined),
+                  title: Text(privacyTitles[s.language.value]),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showPrivacyPolicy(c, s.language.value),
+                ),
                 Text(
                   t('privacyNote'),
                   style: const TextStyle(color: Colors.white70),
@@ -1093,6 +1199,14 @@ class _GardenHomeState extends State<GardenHome> {
                 TextButton.icon(
                   onPressed: () async {
                     if (await _confirm(t('confirmReset'))) {
+                      if (s.reminderEnabled.value && !await _setReminder(false)) {
+                        if (c.mounted) {
+                          ScaffoldMessenger.of(c).showSnackBar(
+                            SnackBar(content: Text(t('reminderDenied'))),
+                          );
+                        }
+                        return;
+                      }
                       await s.clearAll();
                       if (c.mounted) Navigator.pop(c);
                     }

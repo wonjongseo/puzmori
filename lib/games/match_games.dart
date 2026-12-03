@@ -1,20 +1,42 @@
 part of 'engine.dart';
 
 class MatchPuzzle extends Puzzle {
-  MatchPuzzle(GameInfo info, int seed) : super(info, seed, 8, 8) {
+  MatchPuzzle(GameInfo info, int seed, {this.difficulty = 1})
+    : super(info, seed, 8, 8) {
     _refresh();
   }
   // Transient render hint: matched cells in the most recent legal swap.
   final lastCleared = <int>{};
   bool get dice => info.id == 'dice_merge';
-  int get target => dice ? 900 : 1200;
+  final int difficulty;
+  bool get endless => !dice && difficulty == 3;
+  int get stage => !dice && difficulty >= 4 ? (difficulty - 3).clamp(1, 10).toInt() : 0;
+  int get moveLimit => dice ? 30 : difficulty == 0 ? 35 : difficulty == 2 ? 25 : 30;
+  int get target => dice ? 900 : stage > 0 ? 1000 + stage * 200 : difficulty == 0 ? 800 : difficulty == 2 ? 1800 : 1200;
+  int _color(int value) => dice ? value : value % 10;
+  bool _special(int value) => !dice && value >= 10;
+
   @override
-  String get objective => '$score / $target';
+  List<GameButton> get buttons => endless ? const [GameButton('■', -99)] : const [];
   @override
-  String get detail => '${math.max(0, 30 - moves)} ↔';
+  void action(int code) {
+    if (!ended && endless && code == -99 && moves > 0) {
+      if (score >= target) {
+        win();
+      } else {
+        status = 3;
+      }
+    }
+  }
+  @override
+  int tone(int i) => dice ? super.tone(i) : _color(b[i]);
+  @override
+  String get objective => endless ? '$score / ∞' : '$score / $target';
+  @override
+  String get detail => endless ? '∞' : '${math.max(0, moveLimit - moves)} ↔';
   @override
   String label(int i) =>
-      dice ? (b[i] == 0 ? '' : '${b[i]}') : colorSymbol(b[i]);
+      dice ? (b[i] == 0 ? '' : '${b[i]}') : '${_special(b[i]) ? '✦' : ''}${colorSymbol(_color(b[i]))}';
   Set<int> matches() {
     final out = <int>{};
     for (var i = 0; i < size; i++) {
@@ -22,10 +44,22 @@ class MatchPuzzle extends Puzzle {
       for (final d in [1, 2]) {
         final a = step(i, d);
         final c = a < 0 ? -1 : step(a, d);
-        if (c >= 0 && b[a] == b[i] && b[c] == b[i]) out.addAll([i, a, c]);
+        if (c >= 0 && _color(b[a]) == _color(b[i]) && _color(b[c]) == _color(b[i])) out.addAll([i, a, c]);
       }
     }
     return out;
+  }
+
+  int _lineLength(int i, int forward, int backward, int value) {
+    var length = 1;
+    for (final d in [forward, backward]) {
+      var at = step(i, d);
+      while (at >= 0 && _color(b[at]) == value) {
+        length++;
+        at = step(at, d);
+      }
+    }
+    return length;
   }
 
   void _swap(int a, int c) {
@@ -105,8 +139,44 @@ class MatchPuzzle extends Puzzle {
           );
         }
       } else {
-        for (final j in m) {
+        // Four or more connected matching tiles create a star at the
+        // swapped destination. Matching an existing star clears its row
+        // and column, including any stars reached by the blast.
+        int? created;
+        if (combo == 1) {
+          for (final at in [i, a]) {
+            if (!m.contains(at) || _special(b[at])) continue;
+            final value = _color(b[at]);
+            final horizontal = _lineLength(at, 1, 3, value);
+            final vertical = _lineLength(at, 0, 2, value);
+            if (horizontal >= 4 || vertical >= 4) {
+              created = at;
+              break;
+            }
+          }
+        }
+        final cleared = Set<int>.of(m);
+        final pending = m.where((j) => _special(b[j])).toList();
+        final exploded = <int>{};
+        while (pending.isNotEmpty) {
+          final at = pending.removeLast();
+          if (!exploded.add(at)) continue;
+          for (var j = 0; j < size; j++) {
+            if (j ~/ cols == at ~/ cols || j % cols == at % cols) {
+              if (cleared.add(j) && _special(b[j])) pending.add(j);
+            }
+          }
+        }
+        if (exploded.isNotEmpty) created = null;
+        final starColor = created == null ? 0 : _color(b[created]);
+        score += (cleared.length - m.length) * combo * 10;
+        lastCleared.addAll(cleared);
+        for (final j in cleared) {
           b[j] = 0;
+        }
+        if (created != null) {
+          b[created] = starColor + 10;
+          lastCleared.remove(created);
         }
       }
       for (var c = 0; c < cols; c++) {
@@ -125,9 +195,9 @@ class MatchPuzzle extends Puzzle {
       combo++;
       m = matches();
     }
-    if (score >= target) {
+    if (!endless && score >= target) {
       win();
-    } else if (moves >= 30) {
+    } else if (!endless && moves >= moveLimit) {
       lose();
     } else if (matches().isNotEmpty || legalSwap() == null) {
       _refresh();
@@ -372,14 +442,14 @@ class BlocksPuzzle extends Puzzle {
 }
 
 class SortPuzzle extends Puzzle {
-  SortPuzzle(GameInfo info, int seed) : super(info, seed, 4, 6) {
+  SortPuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, 4, difficulty == 0 ? 5 : difficulty >= 2 ? 8 : 6) {
     // Generate only from known-solvable states: reverse transfers preserve a legal inverse.
-    for (var c = 0; c < 4; c++) {
+    for (var c = 0; c < cols - 2; c++) {
       for (var r = 0; r < 4; r++) {
         b[r * cols + c] = c + 1;
       }
     }
-    for (var k = 0; k < 180; k++) {
+    for (var k = 0; k < (cols - 2) * 45; k++) {
       final candidates = <(int, int)>[];
       for (var from = 0; from < cols; from++) {
         final f = _stack(from);
@@ -400,10 +470,10 @@ class SortPuzzle extends Puzzle {
       _transfer(p.$1, p.$2, 1);
     }
     if (_solved() || solution() == null) {
-      // A deterministic, proven fallback: four full tubes, two empty;
+      // A deterministic, proven fallback: full tubes, two empty;
       // swap the top colors of two tubes by using an empty buffer.
       b = List.filled(size, 0);
-      for (var c = 0; c < 4; c++) {
+      for (var c = 0; c < cols - 2; c++) {
         for (var r = 0; r < rows; r++) {
           b[r * cols + c] = c + 1;
         }
@@ -502,7 +572,7 @@ class SortPuzzle extends Puzzle {
   );
   @override
   String get objective =>
-      '${List.generate(cols, _stack).where((a) => a.length == rows && a.every((v) => v == a.first)).length} / 4';
+      '${List.generate(cols, _stack).where((a) => a.length == rows && a.every((v) => v == a.first)).length} / ${cols - 2}';
   @override
   String label(int i) => b[i] == 0
       ? ''
@@ -688,7 +758,7 @@ class TrioPuzzle extends Puzzle {
 }
 
 class PairPuzzle extends Puzzle {
-  PairPuzzle(GameInfo info, int seed) : super(info, seed, 6, 6) {
+  PairPuzzle(GameInfo info, int seed, {this.difficulty = 1}) : super(info, seed, 6, 6) {
     if (mahjong) {
       // Mirrored rows are removable from both edges, one pair at a time.
       for (var r = 0; r < rows; r++) {
@@ -696,6 +766,16 @@ class PairPuzzle extends Puzzle {
           final v = 1 + random(8);
           b[r * cols + c] = v;
           b[(r + 1) * cols - 1 - c] = v;
+        }
+      }
+      if (layered) {
+        aux = List<int>.of(b);
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols ~/ 2; c++) {
+            final v = 1 + random(8);
+            b[r * cols + c] = v;
+            b[(r + 1) * cols - 1 - c] = v;
+          }
         }
       }
     } else {
@@ -706,23 +786,30 @@ class PairPuzzle extends Puzzle {
       }
     }
   }
+  final int difficulty;
   bool get mahjong => info.id == 'mahjong';
+  bool get layered => mahjong && difficulty >= 2;
+  bool stacked(int i) => layered && aux.length == size && aux[i] > 0;
+  bool _neighborBlocked(int from, int neighbor) {
+    if (!valid(neighbor) || b[neighbor] == 0) return false;
+    return !stacked(from) || stacked(neighbor);
+  }
   bool _free(int i) =>
       b[i] > 0 &&
       (!mahjong ||
           i % cols == 0 ||
           i % cols == cols - 1 ||
-          b[i - 1] == 0 ||
-          b[i + 1] == 0);
+          !_neighborBlocked(i, i - 1) ||
+          !_neighborBlocked(i, i + 1));
   bool _pair(int a, int c) =>
       a != c &&
       _free(a) &&
       _free(c) &&
       (mahjong ? b[a] == b[c] : neighbors(a).contains(c) && b[a] + b[c] == 10);
   @override
-  String label(int i) => mahjong ? colorSymbol(b[i]) : super.label(i);
+  String label(int i) => mahjong ? '${stacked(i) ? '²' : ''}${colorSymbol(b[i])}' : super.label(i);
   @override
-  String get objective => '${score ~/ 10} / ${size ~/ 2}';
+  String get objective => '${score ~/ 10} / ${layered ? size : size ~/ 2}';
   @override
   void tap(int i) {
     if (ended || !_free(i)) return;
@@ -731,8 +818,14 @@ class PairPuzzle extends Puzzle {
       return;
     }
     remember();
-    b[selected] = 0;
-    b[i] = 0;
+    for (final at in [selected, i]) {
+      if (stacked(at)) {
+        b[at] = aux[at];
+        aux[at] = 0;
+      } else {
+        b[at] = 0;
+      }
+    }
     selected = -1;
     score += 10;
     moves++;

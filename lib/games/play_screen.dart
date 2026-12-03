@@ -36,11 +36,13 @@ class PlayScreen extends StatefulWidget {
     required this.ads,
     this.multiplayer,
     this.onLeaveMatch,
+    this.practice = false,
   });
   final Session session;
   final PlayerStore store;
   final Ads ads;
   final MultiplayerMatch? multiplayer;
+  final bool practice;
   final Future<void> Function()? onLeaveMatch;
   @override
   State<PlayScreen> createState() => _PlayScreenState();
@@ -115,6 +117,7 @@ class _PlayScreenState extends State<PlayScreen>
     unawaited(
       GameFeedback.startMusic(
         arcade: p.info.live && p is! FruitPuzzle,
+        theme: p.info.genre.name,
         playInSilent: silent,
       ),
     );
@@ -275,7 +278,7 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   void _save() {
-    if (!networkGame && !p.ended) unawaited(s.save(session));
+    if (!networkGame && !widget.practice && !p.ended) unawaited(s.save(session));
   }
 
   void _interact(
@@ -563,8 +566,8 @@ class _PlayScreenState extends State<PlayScreen>
     watch.stop();
     if (mounted) setState(() => busy = true);
     _syncMusic();
-    final xp = await s.finish(session);
-    ads.recordRound();
+    final xp = widget.practice ? 0 : await s.finish(session);
+    if (!widget.practice) ads.recordRound();
     if (!mounted) return;
     setState(() {
       earned = xp;
@@ -579,6 +582,7 @@ class _PlayScreenState extends State<PlayScreen>
           : GameCue.loss,
     );
     if (p.won) _burst(0, win: true);
+    if (!widget.practice) unawaited(_requestReviewIfEligible());
   }
 
   void _togglePause() {
@@ -610,7 +614,7 @@ class _PlayScreenState extends State<PlayScreen>
 
   Future<void> _hint() async {
     if (busy || paused || p.ended || !p.canHint) return;
-    if (freeHints <= 0) {
+    if (freeHints <= 0 && !widget.practice) {
       if (!ads.rewardReady.value) {
         _message(t('noAd'));
         return;
@@ -655,7 +659,7 @@ class _PlayScreenState extends State<PlayScreen>
     var ok = false;
     _interact(() => ok = p.hint(), cue: GameCue.hint);
     if (ok) {
-      setState(() => freeHints--);
+      if (!widget.practice) setState(() => freeHints--);
       _save();
     } else {
       _message(t('noHint'));
@@ -668,7 +672,7 @@ class _PlayScreenState extends State<PlayScreen>
     }
   }
 
-  Future<void> _restart({bool finished = false}) async {
+  Future<void> _restart({bool finished = false, int? difficulty}) async {
     if (busy) return;
     if (!finished) {
       final wasPaused = paused;
@@ -697,12 +701,12 @@ class _PlayScreenState extends State<PlayScreen>
     }
     setState(() => busy = true);
     _syncMusic();
-    if (finished) await ads.transition();
+    if (finished && !widget.practice) await ads.transition();
     if (!mounted) return;
     final next = s.start(
       p.info,
       daily: session.daily,
-      difficulty: session.difficulty,
+      difficulty: difficulty ?? session.difficulty,
     );
     effects.reset();
     fruitAim = null;
@@ -728,6 +732,87 @@ class _PlayScreenState extends State<PlayScreen>
     _save();
   }
 
+  List<int> get _availableModes {
+    if (p.info.id == 'mahjong') return [1, 2];
+    if (p is SolitairePuzzle) return [0, 1];
+    if (p is SortPuzzle) return [0, 1, 2];
+    if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return [1, 2, 3];
+    return List.generate(14, (i) => i);
+  }
+
+  String _modeLabel(int difficulty) {
+    if (p.info.id == 'mahjong') return t(difficulty >= 2 ? 'twoLayers' : 'oneLayer');
+    if (p is SolitairePuzzle) return t(difficulty == 0 ? 'relaxedMode' : 'normal');
+    if (p is SortPuzzle) return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0 ? 3 : difficulty >= 2 ? 6 : 4}';
+    if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return '${t('stageMode')} $difficulty';
+    return difficulty == 3
+        ? t('endlessMode')
+        : difficulty >= 4
+        ? '${t('stageMode')} ${difficulty - 3}'
+        : t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()]);
+  }
+
+  Future<void> _chooseMatchMode() async {
+    if (busy || networkGame || session.daily != null) return;
+    final wasPaused = paused;
+    if (!p.ended && !paused) _togglePause();
+    final choice = await showDialog<int>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(t('difficulty')),
+        children: [
+          for (final i in _availableModes)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, i),
+              child: Text(_modeLabel(i)),
+            ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (!wasPaused && paused && !p.ended && foreground) _togglePause();
+    if (choice != null && choice != session.difficulty) {
+      await _restart(finished: p.ended, difficulty: choice);
+    }
+  }
+
+  Future<void> _requestReviewIfEligible() async {
+    if (s.reviewRequested.value || s.total.value < 20 || networkGame) return;
+    s.reviewRequested.value = true;
+    await s.setting('reviewRequested', 'true');
+    if (!mounted || !foreground || ads.overlay.value) return;
+    try {
+      await const MethodChannel('puzmori/support').invokeMethod<void>('requestReview');
+    } on PlatformException {
+      // The store controls availability and display frequency.
+    } on MissingPluginException {
+      // No review prompt on unsupported platforms.
+    }
+  }
+
+  Future<void> _copyResult() async {
+    final text = 'Puzmori · ${p.info.name(s.language.value)}\n'
+        '${t('score')}: ${p.score} · ${t('moves')}: ${p.moves}\n'
+        'https://wonjongseo.github.io/puzmori/';
+    try {
+      var opened = false;
+      try {
+        opened = await const MethodChannel('puzmori/support').invokeMethod<bool>('shareResult', {'text': text}) ?? false;
+      } on PlatformException {
+        // Clipboard remains available if sharing is unsupported.
+      } on MissingPluginException {
+        // Clipboard remains available if sharing is unsupported.
+      }
+      if (opened) return;
+      await Clipboard.setData(ClipboardData(text: text));
+      _message(t('resultCopied'));
+    } on PlatformException {
+      _message(t('supportCopyFailed'));
+    } on MissingPluginException {
+      _message(t('supportCopyFailed'));
+    }
+  }
+
   Future<void> _leave() async {
     if (busy) return;
     if (networkGame) {
@@ -738,10 +823,12 @@ class _PlayScreenState extends State<PlayScreen>
     watch.stop();
     _musicRequested = false;
     unawaited(GameFeedback.stop());
-    if (p.ended) {
-      await ads.transition();
-    } else {
-      await s.save(session);
+    if (!widget.practice) {
+      if (p.ended) {
+        await ads.transition();
+      } else {
+        await s.save(session);
+      }
     }
     if (mounted) Navigator.pop(context);
   }
@@ -811,6 +898,28 @@ class _PlayScreenState extends State<PlayScreen>
                   child: Column(
                     children: [
                       if (networkGame) _matchHeader(),
+                      if (widget.practice)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              children: [
+                                Text(t('practiceNote'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 6),
+                                Text(guideTips[p.info.id]?[s.language.value] ?? p.info.help(s.language.value)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (!networkGame && session.daily == null && (p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: OutlinedButton.icon(
+                            onPressed: busy ? null : _chooseMatchMode,
+                            icon: const Icon(Icons.tune_rounded),
+                            label: Text(_modeLabel(session.difficulty)),
+                          ),
+                        ),
                       Row(
                         children: [
                           Expanded(
@@ -921,7 +1030,7 @@ class _PlayScreenState extends State<PlayScreen>
                             p.detail == '● GO!'
                                 ? '● ${t('go')}'
                                 : p is MatchPuzzle
-                                ? '${t('movesLeft')}: ${math.max(0, 30 - p.moves)}'
+                                ? ((p as MatchPuzzle).endless ? t('endlessMode') : '${t('movesLeft')}: ${math.max(0, (p as MatchPuzzle).moveLimit - p.moves)}')
                                 : p.detail,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -1116,7 +1225,7 @@ class _PlayScreenState extends State<PlayScreen>
                               children: [
                                 for (final k in p.buttons)
                                   _key(
-                                    k.text,
+                                    p is MatchPuzzle && k.code == -99 ? t('finishRun') : k.text,
                                     () => _interact(() => p.action(k.code)),
                                   ),
                               ],
@@ -1354,7 +1463,53 @@ class _PlayScreenState extends State<PlayScreen>
     );
   }
 
+  Widget _tangramBoard(TangramPuzzle game) => Column(
+    children: [
+      if (game.selected >= 0)
+        SizedBox(
+          height: 68,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('${t('piece')} ${game.selected + 1}'),
+              const SizedBox(width: 12),
+              SizedBox.square(
+                dimension: 60,
+                child: CustomPaint(painter: _TangramPreview(
+                  game.piece(game.selected), gardenColors[game.selected],
+                )),
+              ),
+            ],
+          ),
+        ),
+      AspectRatio(
+        aspectRatio: 1,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _TangramPainter(game, Theme.of(context).colorScheme)),
+            GridView.builder(
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: game.cols),
+              itemCount: game.size,
+              itemBuilder: (context, i) => Semantics(
+                button: true,
+                label: '${i ~/ game.cols + 1}, ${i % game.cols + 1}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _tapCell(i),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
   Widget _board() {
+    if (p is TangramPuzzle) return _tangramBoard(p as TangramPuzzle);
     if (p is FruitPuzzle) return _fruitBoard(p as FruitPuzzle);
     if (p.isHex) return _hexBoard();
     final rows = p.rowClues, cols = p.colClues;
@@ -1467,7 +1622,7 @@ class _PlayScreenState extends State<PlayScreen>
             p.info.id == 'mahjong' ||
             p.info.id == 'water_sort') &&
         visualSymbol > 0;
-    final child = cute
+    final baseChild = cute
         ? GardenArt(kind: visualSymbol - 1, size: cell * .86)
         : Text(
             label,
@@ -1489,6 +1644,23 @@ class _PlayScreenState extends State<PlayScreen>
               color: fg,
             ),
           );
+    final numberedColor = s.highContrast.value && tone > 0 && label.isNotEmpty &&
+        (p is SortPuzzle || const {'match3', 'memory', 'triple_tile', 'mahjong'}.contains(p.info.id));
+    final child = numberedColor ? Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(child: baseChild),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),
+            child: Text('$tone', style: TextStyle(color: Colors.white, fontSize: math.min(12, cell * .3), fontWeight: FontWeight.w900)),
+          ),
+        ),
+      ],
+    ) : baseChild;
     final visual = p.info.live || reduceMotion
         ? child
         : AnimatedSwitcher(
@@ -1536,8 +1708,8 @@ class _PlayScreenState extends State<PlayScreen>
         border: Border.all(
           color: selected
               ? Colors.white
-              : Colors.white.withValues(alpha: tone == 0 ? .05 : .12),
-          width: selected ? 2.3 : 1,
+              : Colors.white.withValues(alpha: s.highContrast.value ? .85 : tone == 0 ? .05 : .12),
+          width: selected ? 2.3 : s.highContrast.value ? 1.6 : 1,
         ),
         boxShadow: selected
             ? [
@@ -1561,7 +1733,7 @@ class _PlayScreenState extends State<PlayScreen>
     return Semantics(
       button: true,
       selected: selected,
-      label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label',
+      label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label${numberedColor ? ', $tone' : ''}',
       child: InkWell(
         onTap: () => _tapCell(i),
         onLongPress: () => _tapCell(i, hold: true),
@@ -1601,9 +1773,7 @@ class _PlayScreenState extends State<PlayScreen>
           ),
           if (p.won && p.info.twoPlayers) Text('${t('winner')}: P${p.turn}'),
           const SizedBox(height: 7),
-          Text(
-            '+$earned XP   ·   ${t('best')} ${s.records[p.info.id]?['best'] ?? p.score}',
-          ),
+          Text(widget.practice ? t('practiceNote') : '+$earned XP   ·   ${t('best')} ${s.records[p.info.id]?['best'] ?? p.score}'),
           const SizedBox(height: 15),
           SizedBox(
             width: double.infinity,
@@ -1612,11 +1782,93 @@ class _PlayScreenState extends State<PlayScreen>
               child: Text(t('again')),
             ),
           ),
+          if (p.won && ((p is MatchPuzzle && (p as MatchPuzzle).stage > 0 && (p as MatchPuzzle).stage < 10) || (const {'brick_breaker', 'pinball'}.contains(p.info.id) && session.difficulty < 3)))
+            FilledButton.tonalIcon(
+              onPressed: busy ? null : () => _restart(finished: true, difficulty: session.difficulty + 1),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: Text(t('nextStage')),
+            ),
+          OutlinedButton.icon(
+            onPressed: busy ? null : _copyResult,
+            icon: const Icon(Icons.share_rounded),
+            label: Text(t('shareResult')),
+          ),
           TextButton(onPressed: busy ? null : _leave, child: Text(t('back'))),
         ],
       ),
     ),
   );
+}
+
+Path _polygonPath(List<(int, int)> points, double unit, Offset origin) {
+  final path = Path();
+  for (var i = 0; i < points.length; i++) {
+    final point = origin + Offset(points[i].$1 * unit, points[i].$2 * unit);
+    if (i == 0) {
+      path.moveTo(point.dx, point.dy);
+    } else {
+      path.lineTo(point.dx, point.dy);
+    }
+  }
+  return path..close();
+}
+
+class _TangramPreview extends CustomPainter {
+  const _TangramPreview(this.points, this.color);
+  final List<(int, int)> points;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = points.map((p) => p.$1).reduce(math.max);
+    final h = points.map((p) => p.$2).reduce(math.max);
+    final unit = math.min(size.width / math.max(1, w), size.height / math.max(1, h)) * .9;
+    canvas.drawPath(_polygonPath(points, unit,
+      Offset((size.width - w * unit) / 2, (size.height - h * unit) / 2)),
+      Paint()..color = color);
+  }
+  @override
+  bool shouldRepaint(covariant _TangramPreview oldDelegate) => true;
+}
+
+class _TangramPainter extends CustomPainter {
+  const _TangramPainter(this.game, this.colors);
+  final TangramPuzzle game;
+  final ColorScheme colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / game.cols;
+    final paint = Paint();
+    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
+      paint..color = colors.surfaceContainerHighest);
+    for (var i = 0; i < game.size; i++) {
+      final x = i % game.cols * unit, y = i ~/ game.cols * unit;
+      final corners = [Offset(x, y), Offset(x + unit, y),
+        Offset(x + unit, y + unit), Offset(x, y + unit)];
+      final center = Offset(x + unit / 2, y + unit / 2);
+      for (var side = 0; side < 4; side++) {
+        if ((game.target[i] & (1 << side)) == 0) continue;
+        final path = Path()..moveTo(corners[side].dx, corners[side].dy)
+          ..lineTo(corners[(side + 1) % 4].dx, corners[(side + 1) % 4].dy)
+          ..lineTo(center.dx, center.dy)..close();
+        canvas.drawPath(path, paint..color = colors.primary.withValues(alpha: .24));
+      }
+    }
+    for (var i = 0; i < 7; i++) {
+      final points = game.positioned(i);
+      if (points.isEmpty) continue;
+      final path = _polygonPath(points, unit, Offset.zero);
+      canvas.drawPath(path, paint..color = gardenColors[i]..style = PaintingStyle.fill);
+      canvas.drawPath(path, paint..color = colors.surface..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      paint.style = PaintingStyle.fill;
+    }
+    for (var i = 0; i <= game.rows; i++) {
+      canvas.drawLine(Offset(0, i * unit), Offset(size.width, i * unit),
+        paint..color = colors.onSurface.withValues(alpha: .12)..strokeWidth = .7);
+      canvas.drawLine(Offset(i * unit, 0), Offset(i * unit, size.height), paint);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _TangramPainter oldDelegate) => true;
 }
 
 class _HexClipper extends CustomClipper<Path> {

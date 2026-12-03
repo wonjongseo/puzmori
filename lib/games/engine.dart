@@ -6,6 +6,7 @@ part 'match_games.dart';
 part 'logic_games.dart';
 part 'board_games.dart';
 part 'action_games.dart';
+part 'tangram_game.dart';
 
 class GameButton {
   const GameButton(this.text, this.code);
@@ -158,20 +159,21 @@ String colorSymbol(int n) => n == 0 ? '' : symbols[(n - 1) % 8 + 1];
 Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
   final info = gameById(id);
   return switch (id) {
-    'match3' || 'dice_merge' => MatchPuzzle(info, seed),
+    'match3' || 'dice_merge' => MatchPuzzle(info, seed, difficulty: difficulty),
+    'tangram' when difficulty >= 2 => TangramPuzzle(info, seed),
     'block' || 'polygon_fill' || 'tangram' => BlocksPuzzle(info, seed),
     'merge2048' => NumberMerge(info, seed),
     'water_sort' ||
     'ball_sort' ||
     'nuts_bolts' ||
-    'ring_sort' => SortPuzzle(info, seed),
+    'ring_sort' => SortPuzzle(info, seed, difficulty: difficulty),
     'fruit_merge' => FruitPuzzle(info, seed),
     'triple_tile' => TrioPuzzle(info, seed),
-    'mahjong' || 'number_connect' => PairPuzzle(info, seed),
+    'mahjong' || 'number_connect' => PairPuzzle(info, seed, difficulty: difficulty),
     'hex_merge' => HexPuzzle(info, seed),
     'sudoku' => SudokuPuzzle(info, seed, difficulty),
     'minesweeper' => MinePuzzle(info, seed, difficulty),
-    'nonogram' => NonogramPuzzle(info, seed),
+    'nonogram' => NonogramPuzzle(info, seed, difficulty: difficulty),
     'memory' => MemoryPuzzle(info, seed),
     'pipe' => PipePuzzle(info, seed),
     'sliding' => SlidePuzzle(info, seed),
@@ -185,7 +187,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
     'block_escape' => EscapePuzzle(info, seed),
     'mirror' => MirrorPuzzle(info, seed),
     'gomoku' || 'tic_tac_toe' || 'connect4' => LinePuzzle(info, seed),
-    'solitaire' => SolitairePuzzle(info, seed),
+    'solitaire' => SolitairePuzzle(info, seed, difficulty: difficulty),
     'checkers' => CheckersPuzzle(info, seed),
     'othello' => ReversiPuzzle(info, seed),
     'mancala' => MancalaPuzzle(info, seed),
@@ -196,7 +198,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
     'rhythm' ||
     'pinball' ||
     'duel' ||
-    'driving' => LivePuzzle(info, seed),
+    'driving' => LivePuzzle(info, seed, difficulty: difficulty),
     _ => throw ArgumentError.value(id),
   };
 }

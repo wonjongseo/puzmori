@@ -52,11 +52,21 @@ void main() {
     }
   });
 
-  test('every retry countdown preserves the seconds placeholder', () {
-    for (var i = 0; i < languageCodes.length; i++) {
-      expect(tr('mpOnlineLimitWait', i), contains('{seconds}'));
-      expect(tr('mpPermission', i), isNotEmpty);
+  test('local multiplayer is localized without retired online modes', () {
+    for (final key in [
+      'mpNearby',
+      'mpWifi',
+      'mpPermission',
+      'mpOptionalCode',
+      'mpEnterCode',
+    ]) {
+      expect(translations[key], hasLength(languageCodes.length));
+      for (var i = 0; i < languageCodes.length; i++) {
+        expect(tr(key, i), isNot(key));
+        expect(tr(key, i), isNotEmpty);
+      }
     }
+    expect(translations.keys.where((key) => key.startsWith('mpOnline')), isEmpty);
   });
 
   for (final lang in [3, 4]) {

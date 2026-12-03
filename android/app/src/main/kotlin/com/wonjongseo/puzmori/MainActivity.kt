@@ -1,7 +1,11 @@
 package com.wonjongseo.puzmori
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
+import com.google.android.play.core.review.ReviewManagerFactory
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -23,6 +27,7 @@ class MainActivity : FlutterActivity() {
     private var lanChannel: LanChannel? = null
     private var nearbyChannel: NearbyChannel? = null
     private var musicPlayer: MediaPlayer? = null
+    private var reminderPermission: Triple<String, String, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -30,7 +35,67 @@ class MainActivity : FlutterActivity() {
         nearbyChannel = NearbyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/support")
             .setMethodCallHandler { call, result ->
-                if (call.method != "openEmail") {
+                if (call.method == "setReminder") {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    val title = call.argument<String>("title") ?: "Puzmori"
+                    val body = call.argument<String>("body") ?: ""
+                    if (!enabled) {
+                        result.success(DailyReminderReceiver.configure(this, false, title, body))
+                    } else if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        if (reminderPermission != null) {
+                            result.success(false)
+                        } else {
+                            reminderPermission = Triple(title, body, result)
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8061)
+                        }
+                    } else {
+                        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                        result.success(manager.areNotificationsEnabled() &&
+                            DailyReminderReceiver.configure(this, true, title, body))
+                    }
+                } else if (call.method == "shareResult") {
+                    try {
+                        val text = call.argument<String>("text")
+                        if (text.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            startActivity(Intent.createChooser(intent, null))
+                            result.success(true)
+                        }
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                } else if (call.method == "requestReview") {
+                    try {
+                        val manager = ReviewManagerFactory.create(this)
+                        manager.requestReviewFlow().addOnCompleteListener { task ->
+                            if (task.isSuccessful && !isFinishing && !isDestroyed) {
+                                manager.launchReviewFlow(this, task.result)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        // Store review availability never blocks play.
+                    }
+                    result.success(null)
+                } else if (call.method == "openPrivacy") {
+                    try {
+                        val uri = Uri.parse(call.argument<String>("uri") ?: "")
+                        if (uri.scheme == "https" && uri.host == "wonjongseo.github.io" &&
+                            uri.path == "/puzmori/privacy.html") {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                } else if (call.method != "openEmail") {
                     result.notImplemented()
                 } else {
                     val raw = call.argument<String>("uri")
@@ -95,6 +160,15 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8061) {
+            val pending = reminderPermission
+            reminderPermission = null
+            if (pending != null) {
+                val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+                pending.third.success(granted && DailyReminderReceiver.configure(this, true, pending.first, pending.second))
+            }
+            return
+        }
         nearbyChannel?.onPermissions(requestCode, grantResults)
         lanChannel?.onPermissions(requestCode, grantResults)
     }

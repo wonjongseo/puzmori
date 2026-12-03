@@ -1,6 +1,8 @@
 import AVFoundation
 import Flutter
 import UIKit
+import StoreKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -35,12 +37,85 @@ import UIKit
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
     supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
     supportChannel?.setMethodCallHandler { call, result in
-      guard call.method == "openEmail" else { result(FlutterMethodNotImplemented); return }
+      if call.method == "setReminder" {
+        let args = call.arguments as? [String: Any] ?? [:]
+        let center = UNUserNotificationCenter.current()
+        let id = "puzmori.daily"
+        if args["enabled"] as? Bool != true {
+          center.removePendingNotificationRequests(withIdentifiers: [id])
+          center.removeDeliveredNotifications(withIdentifiers: [id])
+          result(true)
+          return
+        }
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+          guard granted else {
+            DispatchQueue.main.async { result(false) }
+            return
+          }
+          let content = UNMutableNotificationContent()
+          content.title = args["title"] as? String ?? "Puzmori"
+          content.body = args["body"] as? String ?? ""
+          content.sound = .default
+          let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 19, minute: 0), repeats: true)
+          center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { error in
+            DispatchQueue.main.async { result(error == nil) }
+          }
+        }
+        return
+      }
+      if call.method == "shareResult" {
+        guard let args = call.arguments as? [String: Any],
+              let text = args["text"] as? String, !text.isEmpty else {
+          result(false); return
+        }
+        DispatchQueue.main.async {
+          guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+                let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
+            result(false); return
+          }
+          var presenter = root
+          while let next = presenter.presentedViewController { presenter = next }
+          let share = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+          if let popover = share.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+          }
+          presenter.present(share, animated: true)
+          result(true)
+        }
+        return
+      }
+      if call.method == "requestReview" {
+        DispatchQueue.main.async {
+          if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }) {
+            if #available(iOS 18.0, *) {
+              AppStore.requestReview(in: scene)
+            } else {
+              SKStoreReviewController.requestReview(in: scene)
+            }
+          }
+          result(nil)
+        }
+        return
+      }
+      guard call.method == "openEmail" || call.method == "openPrivacy" else {
+        result(FlutterMethodNotImplemented); return
+      }
       guard let args = call.arguments as? [String: Any],
             let raw = args["uri"] as? String,
-            let url = URL(string: raw), url.scheme == "mailto" else {
+            let url = URL(string: raw) else {
         result(false); return
       }
+      let valid = call.method == "openEmail"
+        ? url.scheme == "mailto"
+        : url.scheme == "https" && url.host == "wonjongseo.github.io" &&
+          url.path == "/puzmori/privacy.html"
+      guard valid else { result(false); return }
       DispatchQueue.main.async {
         UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
       }
