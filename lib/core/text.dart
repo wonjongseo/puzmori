@@ -28,6 +28,8 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'practiceMode': ["Practice first","먼저 연습하기","まず練習する","先练习","Practicar primero"],
+  'practiceNote': ["Practice · no ads, XP or saved progress","연습 모드 · 광고·XP·진행 저장 없음","練習モード・広告、XP、進行保存なし","练习模式 · 无广告、经验或进度保存","Práctica · sin anuncios, XP ni guardado"],
   'piece': ["Piece","조각","ピース","拼块","Pieza"],
   'relaxedMode': ["Relaxed · A↔K","편안하게 · A↔K","リラックス・A↔K","轻松 · A↔K","Relajado · A↔K"],
   'contrastBoard': ["High contrast board","고대비 게임 보드","高コントラスト盤面","高对比度棋盘","Tablero de alto contraste"],
