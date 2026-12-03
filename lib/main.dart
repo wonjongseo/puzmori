@@ -182,7 +182,7 @@ class _GardenHomeState extends State<GardenHome> {
         if (!await _confirm(t('restartConfirm'))) return;
         session = null;
       }
-      var difficulty = 1;
+      var difficulty = info.id == 'tangram' && day == null ? 2 : 1;
       if (session == null &&
           (info.id == 'sudoku' || info.id == 'minesweeper' || info.id == 'nonogram') &&
           day == null) {
