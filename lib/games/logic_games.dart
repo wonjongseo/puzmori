@@ -367,7 +367,7 @@ class NonogramPuzzle extends Puzzle {
 }
 
 class MemoryPuzzle extends Puzzle {
-  MemoryPuzzle(GameInfo info, int seed) : super(info, seed, 4, 4) {
+  MemoryPuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, difficulty == 0 ? 2 : 4, difficulty >= 2 ? 6 : 4) {
     aux = List.generate(size, (i) => i ~/ 2 + 1);
     shuffle(aux);
   }
@@ -376,11 +376,11 @@ class MemoryPuzzle extends Puzzle {
   @override
   bool get canHint => false;
   @override
-  String label(int i) => b[i] > 0 ? colorSymbol(aux[i]) : '?';
+  String label(int i) => b[i] > 0 ? (size > 16 ? '${aux[i]}' : colorSymbol(aux[i])) : '?';
   @override
-  int tone(int i) => b[i] > 0 ? aux[i] : 7;
+  int tone(int i) => b[i] > 0 ? (aux[i] - 1) % 8 + 1 : 7;
   @override
-  String get objective => '${b.where((v) => v == 2).length ~/ 2}/8';
+  String get objective => '${b.where((v) => v == 2).length ~/ 2}/${size ~/ 2}';
   @override
   void tap(int i) {
     if (ended || b[i] > 0 || path.length == 2) return;
@@ -412,7 +412,7 @@ class MemoryPuzzle extends Puzzle {
 }
 
 class PipePuzzle extends Puzzle {
-  PipePuzzle(GameInfo info, int seed) : super(info, seed, 5, 5) {
+  PipePuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, difficulty == 0 ? 4 : difficulty >= 2 ? 7 : 5, difficulty == 0 ? 4 : difficulty >= 2 ? 7 : 5) {
     final visited = {0};
     final stack = [0];
     while (stack.isNotEmpty) {
@@ -509,10 +509,10 @@ class PipePuzzle extends Puzzle {
 }
 
 class SlidePuzzle extends Puzzle {
-  SlidePuzzle(GameInfo info, int seed) : super(info, seed, 4, 4) {
+  SlidePuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, difficulty == 0 ? 3 : difficulty >= 2 ? 5 : 4, difficulty == 0 ? 3 : difficulty >= 2 ? 5 : 4) {
     b = List.generate(size, (i) => (i + 1) % size);
-    var empty = 15, last = -1;
-    for (var k = 0; k < 100; k++) {
+    var empty = size - 1, last = -1;
+    for (var k = 0; k < (difficulty == 0 ? 30 : difficulty >= 2 ? 180 : 100); k++) {
       final a = neighbors(empty).where((i) => i != last).toList();
       final next = a[random(a.length)];
       b[empty] = b[next];
@@ -546,12 +546,12 @@ class SlidePuzzle extends Puzzle {
 }
 
 class MazePuzzle extends Puzzle {
-  MazePuzzle(GameInfo info, int seed)
+  MazePuzzle(GameInfo info, int seed, {int difficulty = 1})
     : super(
         info,
         seed,
-        info.id == 'sokoban' ? 7 : 9,
-        info.id == 'sokoban' ? 7 : 9,
+        info.id == 'sokoban' ? 7 : difficulty == 0 ? 7 : difficulty >= 2 ? 13 : 9,
+        info.id == 'sokoban' ? 7 : difficulty == 0 ? 7 : difficulty >= 2 ? 13 : 9,
       ) {
     if (info.id == 'sokoban') {
       b = [
@@ -1080,8 +1080,8 @@ class NumberFillPuzzle extends Puzzle {
 }
 
 class LightsPuzzle extends Puzzle {
-  LightsPuzzle(GameInfo info, int seed) : super(info, seed, 5, 5) {
-    for (var i = 0; i < 12; i++) {
+  LightsPuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, difficulty == 0 ? 4 : difficulty >= 2 ? 6 : 5, difficulty == 0 ? 4 : difficulty >= 2 ? 6 : 5) {
+    for (var i = 0; i < (difficulty == 0 ? 5 : difficulty >= 2 ? 20 : 12); i++) {
       _toggle(random(size));
     }
     if (b.every((v) => v == 0)) _toggle(0);
