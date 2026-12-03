@@ -198,7 +198,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
     'rhythm' ||
     'pinball' ||
     'duel' ||
-    'driving' => LivePuzzle(info, seed),
+    'driving' => LivePuzzle(info, seed, difficulty: difficulty),
     _ => throw ArgumentError.value(id),
   };
 }
