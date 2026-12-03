@@ -175,7 +175,7 @@ class _GardenHomeState extends State<GardenHome> {
           onPractice: () async {
             if (!mounted) return;
             await Get.to<void>(() => PlayScreen(
-              session: s.start(info, difficulty: info.id == 'tangram' ? 2 : 1),
+              session: s.start(info, difficulty: info.id == 'tangram' ? 3 : 1),
               store: s,
               ads: ads,
               practice: true,
@@ -192,7 +192,7 @@ class _GardenHomeState extends State<GardenHome> {
         if (!await _confirm(t('restartConfirm'))) return;
         session = null;
       }
-      var difficulty = info.id == 'tangram' && day == null ? 2 : 1;
+      var difficulty = info.id == 'tangram' ? 3 : 1;
       if (session == null &&
           (info.id == 'sudoku' || info.id == 'minesweeper' || info.id == 'nonogram') &&
           day == null) {
