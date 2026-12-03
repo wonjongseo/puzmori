@@ -160,7 +160,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
   final info = gameById(id);
   return switch (id) {
     'match3' || 'dice_merge' => MatchPuzzle(info, seed, difficulty: difficulty),
-    'tangram' when difficulty >= 2 => TangramPuzzle(info, seed),
+    'tangram' when difficulty >= 2 => TangramPuzzle(info, seed, difficulty: difficulty),
     'block' || 'polygon_fill' || 'tangram' => BlocksPuzzle(info, seed),
     'merge2048' => NumberMerge(info, seed),
     'water_sort' ||
