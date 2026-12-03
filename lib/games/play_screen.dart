@@ -36,11 +36,13 @@ class PlayScreen extends StatefulWidget {
     required this.ads,
     this.multiplayer,
     this.onLeaveMatch,
+    this.practice = false,
   });
   final Session session;
   final PlayerStore store;
   final Ads ads;
   final MultiplayerMatch? multiplayer;
+  final bool practice;
   final Future<void> Function()? onLeaveMatch;
   @override
   State<PlayScreen> createState() => _PlayScreenState();
@@ -276,7 +278,7 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   void _save() {
-    if (!networkGame && !p.ended) unawaited(s.save(session));
+    if (!networkGame && !widget.practice && !p.ended) unawaited(s.save(session));
   }
 
   void _interact(
@@ -564,8 +566,8 @@ class _PlayScreenState extends State<PlayScreen>
     watch.stop();
     if (mounted) setState(() => busy = true);
     _syncMusic();
-    final xp = await s.finish(session);
-    ads.recordRound();
+    final xp = widget.practice ? 0 : await s.finish(session);
+    if (!widget.practice) ads.recordRound();
     if (!mounted) return;
     setState(() {
       earned = xp;
@@ -580,7 +582,7 @@ class _PlayScreenState extends State<PlayScreen>
           : GameCue.loss,
     );
     if (p.won) _burst(0, win: true);
-    unawaited(_requestReviewIfEligible());
+    if (!widget.practice) unawaited(_requestReviewIfEligible());
   }
 
   void _togglePause() {
@@ -612,7 +614,7 @@ class _PlayScreenState extends State<PlayScreen>
 
   Future<void> _hint() async {
     if (busy || paused || p.ended || !p.canHint) return;
-    if (freeHints <= 0) {
+    if (freeHints <= 0 && !widget.practice) {
       if (!ads.rewardReady.value) {
         _message(t('noAd'));
         return;
@@ -657,7 +659,7 @@ class _PlayScreenState extends State<PlayScreen>
     var ok = false;
     _interact(() => ok = p.hint(), cue: GameCue.hint);
     if (ok) {
-      setState(() => freeHints--);
+      if (!widget.practice) setState(() => freeHints--);
       _save();
     } else {
       _message(t('noHint'));
@@ -699,7 +701,7 @@ class _PlayScreenState extends State<PlayScreen>
     }
     setState(() => busy = true);
     _syncMusic();
-    if (finished) await ads.transition();
+    if (finished && !widget.practice) await ads.transition();
     if (!mounted) return;
     final next = s.start(
       p.info,
@@ -821,10 +823,12 @@ class _PlayScreenState extends State<PlayScreen>
     watch.stop();
     _musicRequested = false;
     unawaited(GameFeedback.stop());
-    if (p.ended) {
-      await ads.transition();
-    } else {
-      await s.save(session);
+    if (!widget.practice) {
+      if (p.ended) {
+        await ads.transition();
+      } else {
+        await s.save(session);
+      }
     }
     if (mounted) Navigator.pop(context);
   }
@@ -894,6 +898,19 @@ class _PlayScreenState extends State<PlayScreen>
                   child: Column(
                     children: [
                       if (networkGame) _matchHeader(),
+                      if (widget.practice)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              children: [
+                                Text(t('practiceNote'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 6),
+                                Text(guideTips[p.info.id]?[s.language.value] ?? p.info.help(s.language.value)),
+                              ],
+                            ),
+                          ),
+                        ),
                       if (!networkGame && session.daily == null && (p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -1756,9 +1773,7 @@ class _PlayScreenState extends State<PlayScreen>
           ),
           if (p.won && p.info.twoPlayers) Text('${t('winner')}: P${p.turn}'),
           const SizedBox(height: 7),
-          Text(
-            '+$earned XP   ·   ${t('best')} ${s.records[p.info.id]?['best'] ?? p.score}',
-          ),
+          Text(widget.practice ? t('practiceNote') : '+$earned XP   ·   ${t('best')} ${s.records[p.info.id]?['best'] ?? p.score}'),
           const SizedBox(height: 15),
           SizedBox(
             width: double.infinity,
