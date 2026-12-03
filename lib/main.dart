@@ -11,6 +11,7 @@ import 'core/garden_art.dart';
 import 'core/store.dart';
 import 'core/progression.dart';
 import 'core/support.dart';
+import 'core/privacy_policy.dart';
 import 'core/text.dart';
 import 'games/catalog.dart';
 import 'games/guide.dart';
@@ -1079,6 +1080,12 @@ class _GardenHomeState extends State<GardenHome> {
                   onTap: () => showSupport(c, s.language.value, bug: false),
                 ),
                 const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.policy_outlined),
+                  title: Text(privacyTitles[s.language.value]),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showPrivacyPolicy(c, s.language.value),
+                ),
                 Text(
                   t('privacyNote'),
                   style: const TextStyle(color: Colors.white70),
