@@ -158,7 +158,7 @@ String colorSymbol(int n) => n == 0 ? '' : symbols[(n - 1) % 8 + 1];
 Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
   final info = gameById(id);
   return switch (id) {
-    'match3' || 'dice_merge' => MatchPuzzle(info, seed),
+    'match3' || 'dice_merge' => MatchPuzzle(info, seed, difficulty: difficulty),
     'block' || 'polygon_fill' || 'tangram' => BlocksPuzzle(info, seed),
     'merge2048' => NumberMerge(info, seed),
     'water_sort' ||
