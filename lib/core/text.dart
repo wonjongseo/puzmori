@@ -28,6 +28,19 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'supportTitle': ["Support","고객 지원","お問い合わせ・サポート","客户支持","Ayuda y soporte"],
+  'supportBug': ["Report a bug","버그 신고","不具合を報告","报告问题","Informar de un error"],
+  'supportInquiry': ["Contact us","문의하기","お問い合わせ","联系我们","Contactar"],
+  'supportBugTemplate': ["Game / screen:\nSteps to reproduce:\nWhat happened:\nExpected result:\nYou may attach a screenshot in your mail app.","게임 / 화면:\n재현 방법:\n발생한 문제:\n기대 결과:\n메일 앱에서 스크린샷을 첨부할 수 있어요.","ゲーム・画面：\n再現手順：\n発生した問題：\n期待する結果：\nメールアプリでスクリーンショットを添付できます。","游戏 / 页面：\n复现步骤：\n出现的问题：\n预期结果：\n可在邮件应用中附上截图。","Juego o pantalla:\nPasos para reproducirlo:\nQué ocurrió:\nResultado esperado:\nPuedes adjuntar una captura en tu app de correo."],
+  'supportInquiryTemplate': ["Your question or suggestion:\n","문의 또는 개선 요청:\n","ご質問・ご要望：\n","问题或建议：\n","Tu pregunta o sugerencia:\n"],
+  'supportVersion': ["App version (if known):","앱 버전(알고 있는 경우):","アプリのバージョン（分かる場合）：","应用版本（如已知）：","Versión de la app (si la conoces):"],
+  'supportExplain': ["Review and edit the draft in your email app, then send it yourself. Nothing is sent automatically.","메일 앱에서 내용을 확인·수정한 뒤 직접 보내주세요. 자동으로 전송되는 정보는 없어요.","メールアプリで内容を確認・編集し、ご自身で送信してください。自動送信は行いません。","请在邮件应用中检查并编辑草稿后自行发送，不会自动发送任何信息。","Revisa y edita el borrador en tu app de correo y envíalo tú. No se envía nada automáticamente."],
+  'supportUnavailable': ["Could not open an email app. Copy the address and draft to send manually.","메일 앱을 열 수 없어요. 주소와 내용을 복사해 직접 보내주세요.","メールアプリを開けません。宛先と内容をコピーして送信してください。","无法打开邮件应用，请复制地址和草稿后手动发送。","No se pudo abrir una app de correo. Copia la dirección y el borrador para enviarlo manualmente."],
+  'supportCopied': ["Copied","복사했어요","コピーしました","已复制","Copiado"],
+  'supportCopyFailed': ["Could not copy. Select and copy the text manually.","복사하지 못했어요. 텍스트를 직접 선택해 복사해주세요.","コピーできませんでした。テキストを選択してコピーしてください。","复制失败，请手动选择并复制文本。","No se pudo copiar. Selecciona y copia el texto manualmente."],
+  'supportCopyAddress': ["Copy address","주소 복사","宛先をコピー","复制地址","Copiar dirección"],
+  'supportCopyDraft': ["Copy draft","내용 복사","内容をコピー","复制草稿","Copiar borrador"],
+  'supportOpenMail': ["Open email app","메일 앱 열기","メールアプリを開く","打开邮件应用","Abrir correo"],
   "mpRandom": ["Quick match", "온라인 랜덤 대전", "ランダム対戦", "快速匹配", "Partida rápida"],
   'mpTitle': ["Play together", "친구와 플레이", "みんなでプレイ", "一起玩", "Jugar juntos"],
   'mpSubtitle': [

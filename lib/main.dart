@@ -8,6 +8,7 @@ import 'core/ads.dart';
 import 'core/feedback.dart';
 import 'core/garden_art.dart';
 import 'core/store.dart';
+import 'core/support.dart';
 import 'core/text.dart';
 import 'games/catalog.dart';
 import 'games/guide.dart';
@@ -935,6 +936,23 @@ class _GardenHomeState extends State<GardenHome> {
                       label: Text(t('testHaptic')),
                     ),
                   ],
+                ),
+                const Divider(),
+                Text(
+                  t('supportTitle'),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: Text(t('supportBug')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showSupport(c, s.language.value, bug: true),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.mail_outline_rounded),
+                  title: Text(t('supportInquiry')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showSupport(c, s.language.value, bug: false),
                 ),
                 const Divider(),
                 Text(

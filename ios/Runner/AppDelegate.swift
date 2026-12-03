@@ -8,6 +8,7 @@ import UIKit
   private var lanDiscovery: LanDiscovery?
   private var nearbyDiscovery: NearbyDiscovery?
   private var feedbackChannel: FlutterMethodChannel?
+  private var supportChannel: FlutterMethodChannel?
   private var audioPlayers: [String: AVAudioPlayer] = [:]
   private var musicPlayer: AVAudioPlayer?
   private var audioMode: Bool?
@@ -37,6 +38,18 @@ import UIKit
     eosSetup?.setMethodCallHandler { call, result in
       guard call.method == "prepare" else { result(FlutterMethodNotImplemented); return }
       result(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.path)
+    }
+    supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
+    supportChannel?.setMethodCallHandler { call, result in
+      guard call.method == "openEmail" else { result(FlutterMethodNotImplemented); return }
+      guard let args = call.arguments as? [String: Any],
+            let raw = args["uri"] as? String,
+            let url = URL(string: raw), url.scheme == "mailto" else {
+        result(false); return
+      }
+      DispatchQueue.main.async {
+        UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+      }
     }
     lanDiscovery = LanDiscovery(messenger)
     nearbyDiscovery = NearbyDiscovery(messenger)
