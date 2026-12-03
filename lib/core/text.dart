@@ -28,6 +28,7 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'pyramidMode': ['Pyramid · sum 13', '피라미드 · 합계 13', 'ピラミッド・合計13', '金字塔 · 和为13', 'Pirámide · suma 13'],
   'practiceInput': ["Try the controls","조작해 보기","操作してみる","尝试操作","Prueba los controles"],
   'practiceAction': ["Make a game move","게임 동작 수행하기","ゲームの手を進める","执行游戏动作","Realiza una jugada"],
   'practiceComplete': ["Complete a practice game","연습 게임 성공하기","練習ゲームをクリア","完成练习游戏","Completa una partida de práctica"],
