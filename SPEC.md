@@ -279,3 +279,10 @@ SPEC.md / RELEASE.md / AGENTS.md
 - iOS 기본 메일 앱 / Android ACTION_SENDTO를 통해 사용자가 직접 내용을 편집하고 발송한다. 제목, 게임/화면, 재현 절차, 실제/기대 결과, 플랫폼, 앱 버전(사용자 입력) 템플릿을 제공하며 스크린샷은 메일 앱에서 직접 첨부할 수 있다.
 - 메일 앱을 열 수 없으면 안내하고 주소 및 본문 복사 또는 수동 선택을 지원한다. 자동 전송, 별도 서버, 유료 API, 추가 권한, 로그 및 사용자 식별 정보 자동 수집 없음. 메일 주소는 앱에 공개된다.
 - 기존 5개 언어 지원. URI 인코딩 및 번역 테스트 추가. 실제 Flutter analyze/test와 iOS/Android 메일 앱 실행은 미검증.
+
+
+## 2026-12-03 — AdMob 운영 광고 설정
+- 앱 식별자 iOS/Android 모두 com.wonjongseo.puzmori 확인. 개발자 제공 운영 App ID와 플랫폼별 배너/전면/보상형 광고 단위 8개 적용(RELEASE.md 참조). 보상형 상품명 Reward, 기존 힌트 지급 방식 유지.
+- Release 운영 광고 기본 활성화, Debug 및 명시적 테스트 모드에는 Google 공식 테스트 광고 단위 사용. Profile 기본 운영 비활성화. ADMOB_ENABLED=false 전체 차단 및 ADMOB_PRODUCTION_ENABLED=false 운영 차단 유지. 운영 ID 형식 검증, 샘플 ID 차단, UMP 동의 확인 유지.
+- 배너 위치 및 전면 광고 기존 3회/5분 조건, 멀티플레이 중 광고 미노출 정책 변경 없음. 별도 서버/API 비용 추가 없음.
+- 검증: 소스 ID 및 번들 ID 확인. Flutter 분석/테스트, 실기기 광고 및 UMP, AdMob 계정 승인/수익 검증 미수행.
