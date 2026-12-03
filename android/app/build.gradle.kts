@@ -11,9 +11,6 @@ if (releaseKeyFile.exists()) {
     releaseKeyFile.inputStream().use { releaseKeys.load(it) }
 }
 
-val eosRoot = rootProject.file("../native/eos")
-val eosAar = eosRoot.resolve("sdk/android/eos-sdk.aar")
-val eosEnabled = eosAar.exists() && eosRoot.resolve("sdk/android/include/eos_sdk.h").exists()
 
 android {
     namespace = "com.wonjongseo.puzmori"
@@ -29,15 +26,7 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
-    if (eosEnabled) {
-        externalNativeBuild { cmake { path = eosRoot.resolve("CMakeLists.txt") } }
-        packaging { jniLibs.pickFirsts += "**/libEOSSDK.so" }
-    }
     defaultConfig {
-        if (eosEnabled) {
-            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
-            resValue("string", "eos_login_protocol_scheme", "eos." + providers.gradleProperty("eosClientId").orElse("unconfigured").get().lowercase())
-        }
         applicationId = "com.wonjongseo.puzmori"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -76,10 +65,4 @@ flutter {
 
 dependencies {
     implementation("com.google.android.gms:play-services-nearby:19.5.1")
-    if (eosEnabled) {
-        implementation(files(eosAar))
-        implementation("androidx.browser:browser:1.8.0")
-        implementation("androidx.security:security-crypto:1.1.0")
-        implementation("androidx.webkit:webkit:1.7.0")
-    }
 }

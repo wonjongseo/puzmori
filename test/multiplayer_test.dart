@@ -263,13 +263,8 @@ void main() {
       expect(find.text('친구와 플레이'), findsOneWidget);
       expect(find.text('근거리'), findsOneWidget);
       expect(find.text('방 만들기'), findsWidgets);
-      // Default builds remain usable with local modes, but native EOS is not
-      // contacted until a developer explicitly approves the free services.
-      await tester.tap(find.text('온라인'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('EOS 무료 서비스 확인'), findsOneWidget);
-      final disabled = tester.widget<FilledButton>(createButton);
-      expect(disabled.onPressed, isNull);
+      expect(find.text('온라인'), findsNothing);
+      expect(tester.widget<FilledButton>(createButton).onPressed, isNotNull);
       await tester.tap(find.text('Wi-Fi'));
       await tester.pumpAndSettle();
       expect(find.text('방 만들기'), findsWidgets);

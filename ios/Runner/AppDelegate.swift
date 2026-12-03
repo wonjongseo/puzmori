@@ -4,7 +4,6 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
-  private var eosSetup: FlutterMethodChannel?
   private var lanDiscovery: LanDiscovery?
   private var nearbyDiscovery: NearbyDiscovery?
   private var feedbackChannel: FlutterMethodChannel?
@@ -34,11 +33,6 @@ import UIKit
   }
 
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
-    eosSetup = FlutterMethodChannel(name: "puzmori/eos_setup", binaryMessenger: messenger)
-    eosSetup?.setMethodCallHandler { call, result in
-      guard call.method == "prepare" else { result(FlutterMethodNotImplemented); return }
-      result(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.path)
-    }
     supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
     supportChannel?.setMethodCallHandler { call, result in
       guard call.method == "openEmail" else { result(FlutterMethodNotImplemented); return }
