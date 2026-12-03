@@ -86,6 +86,7 @@ class _PlayScreenState extends State<PlayScreen>
       recorded = false,
       resultReady = false;
   int earned = 0, ticks = 0;
+  bool practiceInput = false, practiceAction = false;
   int get freeHints => session.hints;
   set freeHints(int v) => session.hints = v;
   Duration elapsed = Duration.zero;
@@ -290,8 +291,13 @@ class _PlayScreenState extends State<PlayScreen>
   }) {
     if (!_canInteract) return;
     final m = p.moves, score = p.score;
+    final before = widget.practice ? p.snapshot().toString() : '';
     setState(() {
       fn();
+      if (widget.practice && p.snapshot().toString() != before) {
+        practiceInput = true;
+        if (p.moves > m || p.score > score || p.info.live) practiceAction = true;
+      }
       final game = p;
       if (game is MatchPuzzle && p.moves > m && p.score > score) {
         tileEpoch++;
@@ -724,6 +730,8 @@ class _PlayScreenState extends State<PlayScreen>
       session = next;
       recorded = false;
       resultReady = false;
+      practiceInput = false;
+      practiceAction = false;
       earned = 0;
       freeHints = 3;
       ticks = 0;
@@ -923,6 +931,11 @@ class _PlayScreenState extends State<PlayScreen>
                                 Text(t('practiceNote'), style: const TextStyle(fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 6),
                                 Text(guideTips[p.info.id]?[s.language.value] ?? p.info.help(s.language.value)),
+                                const SizedBox(height: 8),
+                                _practiceStep('practiceInput', practiceInput),
+                                _practiceStep('practiceAction', practiceAction),
+                                _practiceStep('practiceComplete', p.won),
+                                LinearProgressIndicator(value: ((practiceInput ? 1 : 0) + (practiceAction ? 1 : 0) + (p.won ? 1 : 0)) / 3),
                               ],
                             ),
                           ),
@@ -1315,6 +1328,14 @@ class _PlayScreenState extends State<PlayScreen>
     );
   }
 
+  Widget _practiceStep(String key, bool complete) => Row(
+    children: [
+      Icon(complete ? Icons.check_circle_rounded : Icons.radio_button_unchecked, size: 18),
+      const SizedBox(width: 8),
+      Expanded(child: Text(t(key), style: Theme.of(context).textTheme.bodySmall)),
+    ],
+  );
+
   Widget _matchHeader() {
     final m = room!;
     return Padding(
@@ -1674,7 +1695,10 @@ class _PlayScreenState extends State<PlayScreen>
             p.info.id == 'water_sort') &&
         visualSymbol > 0;
     final tileHeight = p is PairPuzzle && p.info.id == 'mahjong' ? (p as PairPuzzle).height(i) : 0;
-    final baseChild = cute
+    final mechanical = p.info.id == 'nuts_bolts' || p.info.id == 'ring_sort' || p.info.id == 'ball_sort';
+    final baseChild = mechanical && p.b[i] > 0
+        ? CustomPaint(painter: _SortPiecePainter(p.info.id, _tones[tone]), size: Size.square(cell * .85))
+        : cute
         ? Stack(alignment: Alignment.center, children: [
             GardenArt(kind: visualSymbol - 1, size: cell * .86),
             if (tileHeight > 1 || (label.startsWith('✦') || label.startsWith('✹'))) Positioned(top: 0, right: 0, child: Text(tileHeight > 1 ? '$tileHeight' : label.substring(0, 1), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white))),
@@ -1866,6 +1890,38 @@ Path _polygonPath(List<(int, int)> points, double unit, Offset origin) {
     }
   }
   return path..close();
+}
+
+class _SortPiecePainter extends CustomPainter {
+  const _SortPiecePainter(this.id, this.color);
+  final String id;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide * .42;
+    final paint = Paint()..isAntiAlias = true;
+    if (id == 'nuts_bolts') {
+      final path = Path();
+      for (var i = 0; i < 6; i++) {
+        final a = math.pi / 3 * i - math.pi / 6;
+        final q = c + Offset(math.cos(a) * r, math.sin(a) * r);
+        if (i == 0) path.moveTo(q.dx, q.dy); else path.lineTo(q.dx, q.dy);
+      }
+      path.close();
+      canvas.drawPath(path, paint..color = const Color(0xff354448));
+      canvas.drawPath(path.shift(Offset(0, -r * .12)), paint..color = color);
+      canvas.drawCircle(c.translate(0, -r * .12), r * .45, paint..color = const Color(0xff172927));
+      canvas.drawCircle(c.translate(0, -r * .12), r * .28, paint..color = const Color(0xff7c8e89));
+    } else if (id == 'ring_sort') {
+      canvas.drawOval(Rect.fromCenter(center: c.translate(0, r * .16), width: 2 * r, height: 1.35 * r), paint..color = const Color(0xff283d39));
+      canvas.drawOval(Rect.fromCenter(center: c, width: 2 * r, height: 1.35 * r), paint..color = color);
+      canvas.drawOval(Rect.fromCenter(center: c, width: r, height: .62 * r), paint..color = const Color(0xff172927));
+    } else {
+      canvas.drawCircle(c, r, paint..shader = RadialGradient(center: const Alignment(-.35, -.35), colors: [Colors.white, color, const Color(0xff263a36)], stops: const [0, .45, 1]).createShader(Rect.fromCircle(center: c, radius: r)));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _SortPiecePainter oldDelegate) => oldDelegate.id != id || oldDelegate.color != color;
 }
 
 class _PaddlePainter extends CustomPainter {
