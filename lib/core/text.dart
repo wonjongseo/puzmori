@@ -28,6 +28,12 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'piece': ["Piece","조각","ピース","拼块","Pieza"],
+  'relaxedMode': ["Relaxed · A↔K","편안하게 · A↔K","リラックス・A↔K","轻松 · A↔K","Relajado · A↔K"],
+  'contrastBoard': ["High contrast board","고대비 게임 보드","高コントラスト盤面","高对比度棋盘","Tablero de alto contraste"],
+  'contrastBoardNote': ["Show numbers on color-matching pieces and stronger outlines.","색상으로 구분하는 조각에 번호와 선명한 테두리를 표시해요.","色で区別するピースに番号と強い輪郭を表示します。","为颜色匹配的棋子显示数字和清晰轮廓。","Muestra números y bordes más visibles en piezas de color."],
+  'shareResult': ["Share result","결과 공유","結果を共有","分享成绩","Compartir resultado"],
+  'rematch': ["Play another match","다시 대전하기","もう一度対戦","再来一局","Volver a jugar"],
   'oneLayer': ["Classic · 1 layer","기본 · 1층","基本・1層","经典 · 单层","Clásico · 1 capa"],
   'twoLayers': ["Stacked · 2 layers","쌓기 · 2층","重ね・2層","叠放 · 双层","Apilado · 2 capas"],
   'friendsCollection': ["Garden friends","정원 친구 도감","庭の仲間図鑑","花园伙伴图鉴","Colección de amigos"],
