@@ -1,6 +1,7 @@
 import AVFoundation
 import Flutter
 import UIKit
+import StoreKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -35,6 +36,46 @@ import UIKit
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
     supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
     supportChannel?.setMethodCallHandler { call, result in
+      if call.method == "shareResult" {
+        guard let args = call.arguments as? [String: Any],
+              let text = args["text"] as? String, !text.isEmpty else {
+          result(false); return
+        }
+        DispatchQueue.main.async {
+          guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+                let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
+            result(false); return
+          }
+          var presenter = root
+          while let next = presenter.presentedViewController { presenter = next }
+          let share = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+          if let popover = share.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+          }
+          presenter.present(share, animated: true)
+          result(true)
+        }
+        return
+      }
+      if call.method == "requestReview" {
+        DispatchQueue.main.async {
+          if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }) {
+            if #available(iOS 18.0, *) {
+              AppStore.requestReview(in: scene)
+            } else {
+              SKStoreReviewController.requestReview(in: scene)
+            }
+          }
+          result(nil)
+        }
+        return
+      }
       guard call.method == "openEmail" || call.method == "openPrivacy" else {
         result(FlutterMethodNotImplemented); return
       }
