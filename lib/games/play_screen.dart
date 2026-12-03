@@ -1410,7 +1410,53 @@ class _PlayScreenState extends State<PlayScreen>
     );
   }
 
+  Widget _tangramBoard(TangramPuzzle game) => Column(
+    children: [
+      if (game.selected >= 0)
+        SizedBox(
+          height: 68,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('${t('piece')} ${game.selected + 1}'),
+              const SizedBox(width: 12),
+              SizedBox.square(
+                dimension: 60,
+                child: CustomPaint(painter: _TangramPreview(
+                  game.piece(game.selected), gardenColors[game.selected],
+                )),
+              ),
+            ],
+          ),
+        ),
+      AspectRatio(
+        aspectRatio: 1,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _TangramPainter(game, Theme.of(context).colorScheme)),
+            GridView.builder(
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: game.cols),
+              itemCount: game.size,
+              itemBuilder: (context, i) => Semantics(
+                button: true,
+                label: '${i ~/ game.cols + 1}, ${i % game.cols + 1}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _tapCell(i),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
   Widget _board() {
+    if (p is TangramPuzzle) return _tangramBoard(p as TangramPuzzle);
     if (p is FruitPuzzle) return _fruitBoard(p as FruitPuzzle);
     if (p.isHex) return _hexBoard();
     final rows = p.rowClues, cols = p.colClues;
@@ -1684,6 +1730,77 @@ class _PlayScreenState extends State<PlayScreen>
       ),
     ),
   );
+}
+
+Path _polygonPath(List<(int, int)> points, double unit, Offset origin) {
+  final path = Path();
+  for (var i = 0; i < points.length; i++) {
+    final point = origin + Offset(points[i].$1 * unit, points[i].$2 * unit);
+    if (i == 0) {
+      path.moveTo(point.dx, point.dy);
+    } else {
+      path.lineTo(point.dx, point.dy);
+    }
+  }
+  return path..close();
+}
+
+class _TangramPreview extends CustomPainter {
+  const _TangramPreview(this.points, this.color);
+  final List<(int, int)> points;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = points.map((p) => p.$1).reduce(math.max);
+    final h = points.map((p) => p.$2).reduce(math.max);
+    final unit = math.min(size.width / math.max(1, w), size.height / math.max(1, h)) * .9;
+    canvas.drawPath(_polygonPath(points, unit,
+      Offset((size.width - w * unit) / 2, (size.height - h * unit) / 2)),
+      Paint()..color = color);
+  }
+  @override
+  bool shouldRepaint(covariant _TangramPreview oldDelegate) => true;
+}
+
+class _TangramPainter extends CustomPainter {
+  const _TangramPainter(this.game, this.colors);
+  final TangramPuzzle game;
+  final ColorScheme colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / game.cols;
+    final paint = Paint();
+    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
+      paint..color = colors.surfaceContainerHighest);
+    for (var i = 0; i < game.size; i++) {
+      final x = i % game.cols * unit, y = i ~/ game.cols * unit;
+      final corners = [Offset(x, y), Offset(x + unit, y),
+        Offset(x + unit, y + unit), Offset(x, y + unit)];
+      final center = Offset(x + unit / 2, y + unit / 2);
+      for (var side = 0; side < 4; side++) {
+        if ((game.target[i] & (1 << side)) == 0) continue;
+        final path = Path()..moveTo(corners[side].dx, corners[side].dy)
+          ..lineTo(corners[(side + 1) % 4].dx, corners[(side + 1) % 4].dy)
+          ..lineTo(center.dx, center.dy)..close();
+        canvas.drawPath(path, paint..color = colors.primary.withValues(alpha: .24));
+      }
+    }
+    for (var i = 0; i < 7; i++) {
+      final points = game.positioned(i);
+      if (points.isEmpty) continue;
+      final path = _polygonPath(points, unit, Offset.zero);
+      canvas.drawPath(path, paint..color = gardenColors[i]..style = PaintingStyle.fill);
+      canvas.drawPath(path, paint..color = colors.surface..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      paint.style = PaintingStyle.fill;
+    }
+    for (var i = 0; i <= game.rows; i++) {
+      canvas.drawLine(Offset(0, i * unit), Offset(size.width, i * unit),
+        paint..color = colors.onSurface.withValues(alpha: .12)..strokeWidth = .7);
+      canvas.drawLine(Offset(i * unit, 0), Offset(i * unit, size.height), paint);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _TangramPainter oldDelegate) => true;
 }
 
 class _HexClipper extends CustomClipper<Path> {
