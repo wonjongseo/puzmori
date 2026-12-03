@@ -166,7 +166,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
     'water_sort' ||
     'ball_sort' ||
     'nuts_bolts' ||
-    'ring_sort' => SortPuzzle(info, seed),
+    'ring_sort' => SortPuzzle(info, seed, difficulty: difficulty),
     'fruit_merge' => FruitPuzzle(info, seed),
     'triple_tile' => TrioPuzzle(info, seed),
     'mahjong' || 'number_connect' => PairPuzzle(info, seed, difficulty: difficulty),
