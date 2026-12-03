@@ -2,6 +2,7 @@ import AVFoundation
 import Flutter
 import UIKit
 import StoreKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -36,6 +37,32 @@ import StoreKit
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
     supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
     supportChannel?.setMethodCallHandler { call, result in
+      if call.method == "setReminder" {
+        let args = call.arguments as? [String: Any] ?? [:]
+        let center = UNUserNotificationCenter.current()
+        let id = "puzmori.daily"
+        if args["enabled"] as? Bool != true {
+          center.removePendingNotificationRequests(withIdentifiers: [id])
+          center.removeDeliveredNotifications(withIdentifiers: [id])
+          result(true)
+          return
+        }
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+          guard granted else {
+            DispatchQueue.main.async { result(false) }
+            return
+          }
+          let content = UNMutableNotificationContent()
+          content.title = args["title"] as? String ?? "Puzmori"
+          content.body = args["body"] as? String ?? ""
+          content.sound = .default
+          let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 19, minute: 0), repeats: true)
+          center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { error in
+            DispatchQueue.main.async { result(error == nil) }
+          }
+        }
+        return
+      }
       if call.method == "shareResult" {
         guard let args = call.arguments as? [String: Any],
               let text = args["text"] as? String, !text.isEmpty else {
