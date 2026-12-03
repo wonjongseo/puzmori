@@ -16,10 +16,6 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 flutter_ios_podfile_setup
 target 'Runner' do
   use_frameworks!
-  eos_path = File.expand_path("../native/eos", __dir__)
-  if File.exist?(File.join(eos_path, "sdk/ios/EOSSDK.xcframework")) && File.exist?(File.join(eos_path, "sdk/ios/include/eos_sdk.h"))
-    pod "PuzmoriEOS", :path => eos_path
-  end
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths
