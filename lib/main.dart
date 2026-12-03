@@ -171,6 +171,15 @@ class _GardenHomeState extends State<GardenHome> {
           info,
           s.language.value,
           intro: true,
+          onPractice: () async {
+            if (!mounted) return;
+            await Get.to<void>(() => PlayScreen(
+              session: s.start(info, difficulty: info.id == 'tangram' ? 2 : 1),
+              store: s,
+              ads: ads,
+              practice: true,
+            ));
+          },
         );
         if (!accepted || !mounted) return;
         await s.markGuideSeen(info.id);
