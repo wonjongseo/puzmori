@@ -758,7 +758,7 @@ class TrioPuzzle extends Puzzle {
 }
 
 class PairPuzzle extends Puzzle {
-  PairPuzzle(GameInfo info, int seed) : super(info, seed, 6, 6) {
+  PairPuzzle(GameInfo info, int seed, {this.difficulty = 1}) : super(info, seed, 6, 6) {
     if (mahjong) {
       // Mirrored rows are removable from both edges, one pair at a time.
       for (var r = 0; r < rows; r++) {
@@ -766,6 +766,16 @@ class PairPuzzle extends Puzzle {
           final v = 1 + random(8);
           b[r * cols + c] = v;
           b[(r + 1) * cols - 1 - c] = v;
+        }
+      }
+      if (layered) {
+        aux = List<int>.of(b);
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols ~/ 2; c++) {
+            final v = 1 + random(8);
+            b[r * cols + c] = v;
+            b[(r + 1) * cols - 1 - c] = v;
+          }
         }
       }
     } else {
@@ -776,23 +786,30 @@ class PairPuzzle extends Puzzle {
       }
     }
   }
+  final int difficulty;
   bool get mahjong => info.id == 'mahjong';
+  bool get layered => mahjong && difficulty >= 2;
+  bool stacked(int i) => layered && aux.length == size && aux[i] > 0;
+  bool _neighborBlocked(int from, int neighbor) {
+    if (!valid(neighbor) || b[neighbor] == 0) return false;
+    return !stacked(from) || stacked(neighbor);
+  }
   bool _free(int i) =>
       b[i] > 0 &&
       (!mahjong ||
           i % cols == 0 ||
           i % cols == cols - 1 ||
-          b[i - 1] == 0 ||
-          b[i + 1] == 0);
+          !_neighborBlocked(i, i - 1) ||
+          !_neighborBlocked(i, i + 1));
   bool _pair(int a, int c) =>
       a != c &&
       _free(a) &&
       _free(c) &&
       (mahjong ? b[a] == b[c] : neighbors(a).contains(c) && b[a] + b[c] == 10);
   @override
-  String label(int i) => mahjong ? colorSymbol(b[i]) : super.label(i);
+  String label(int i) => mahjong ? '${stacked(i) ? '²' : ''}${colorSymbol(b[i])}' : super.label(i);
   @override
-  String get objective => '${score ~/ 10} / ${size ~/ 2}';
+  String get objective => '${score ~/ 10} / ${layered ? size : size ~/ 2}';
   @override
   void tap(int i) {
     if (ended || !_free(i)) return;
@@ -801,8 +818,14 @@ class PairPuzzle extends Puzzle {
       return;
     }
     remember();
-    b[selected] = 0;
-    b[i] = 0;
+    for (final at in [selected, i]) {
+      if (stacked(at)) {
+        b[at] = aux[at];
+        aux[at] = 0;
+      } else {
+        b[at] = 0;
+      }
+    }
     selected = -1;
     score += 10;
     moves++;
