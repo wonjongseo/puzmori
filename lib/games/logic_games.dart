@@ -241,7 +241,23 @@ List<int> _runs(Iterable<int> a) {
 }
 
 class NonogramPuzzle extends Puzzle {
-  NonogramPuzzle(GameInfo info, int seed) : super(info, seed, 5, 5) {
+  NonogramPuzzle(GameInfo info, int seed, {int difficulty = 1})
+    : super(info, seed, difficulty >= 3 ? 10 : difficulty == 2 ? 7 : 5,
+        difficulty >= 3 ? 10 : difficulty == 2 ? 7 : 5) {
+    if (rows > 5) {
+      // Nested row lengths give a uniquely reconstructible binary matrix:
+      // the longest rows must occupy every column with nonzero remaining sum.
+      final lengths = List.generate(rows, (i) => i + 1);
+      shuffle(lengths);
+      final mirror = random(2) == 1;
+      final transpose = random(2) == 1;
+      aux = List.generate(size, (i) {
+        final r = transpose ? i % cols : i ~/ cols;
+        final c = transpose ? i ~/ cols : i % cols;
+        return (mirror ? cols - 1 - c : c) < lengths[r] ? 1 : 0;
+      });
+      return;
+    }
     const patterns = [
       ['01110', '11111', '11111', '01110', '00100'],
       ['00100', '01110', '11111', '00100', '00100'],
