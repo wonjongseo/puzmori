@@ -1486,11 +1486,18 @@ class _PlayScreenState extends State<PlayScreen>
             children: [
               Text('${t('piece')} ${game.selected + 1}'),
               const SizedBox(width: 12),
-              SizedBox.square(
-                dimension: 60,
-                child: CustomPaint(painter: _TangramPreview(
-                  game.piece(game.selected), gardenColors[game.selected],
-                )),
+              Draggable<int>(
+                data: game.selected,
+                maxSimultaneousDrags: _canInteract ? 1 : 0,
+                dragAnchorStrategy: pointerDragAnchorStrategy,
+                feedback: SizedBox.square(
+                  dimension: 60,
+                  child: CustomPaint(painter: _TangramPreview(game.piece(game.selected), gardenColors[game.selected])),
+                ),
+                child: SizedBox.square(
+                  dimension: 60,
+                  child: CustomPaint(painter: _TangramPreview(game.piece(game.selected), gardenColors[game.selected])),
+                ),
               ),
             ],
           ),
@@ -1509,9 +1516,14 @@ class _PlayScreenState extends State<PlayScreen>
               itemBuilder: (context, i) => Semantics(
                 button: true,
                 label: '${i ~/ game.cols + 1}, ${i % game.cols + 1}',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _tapCell(i),
+                child: DragTarget<int>(
+                  onWillAcceptWithDetails: (details) => _canInteract && details.data == game.selected,
+                  onAcceptWithDetails: (_) => _tapCell(i),
+                  builder: (context, candidates, rejected) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _tapCell(i),
+                    child: ColoredBox(color: candidates.isEmpty ? Colors.transparent : Theme.of(context).colorScheme.primary.withValues(alpha: .22)),
+                  ),
                 ),
               ),
             ),
