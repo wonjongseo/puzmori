@@ -668,7 +668,7 @@ class _PlayScreenState extends State<PlayScreen>
     }
   }
 
-  Future<void> _restart({bool finished = false}) async {
+  Future<void> _restart({bool finished = false, int? difficulty}) async {
     if (busy) return;
     if (!finished) {
       final wasPaused = paused;
@@ -702,7 +702,7 @@ class _PlayScreenState extends State<PlayScreen>
     final next = s.start(
       p.info,
       daily: session.daily,
-      difficulty: session.difficulty,
+      difficulty: difficulty ?? session.difficulty,
     );
     effects.reset();
     fruitAim = null;
@@ -726,6 +726,50 @@ class _PlayScreenState extends State<PlayScreen>
     });
     _syncMusic();
     _save();
+  }
+
+  String _matchModeLabel(int difficulty) => difficulty == 3
+      ? t('endlessMode')
+      : difficulty >= 4
+      ? '${t('stageMode')} ${difficulty - 3}'
+      : t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()]);
+
+  Future<void> _chooseMatchMode() async {
+    if (busy || networkGame || session.daily != null) return;
+    final wasPaused = paused;
+    if (!p.ended && !paused) _togglePause();
+    final choice = await showDialog<int>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(t('difficulty')),
+        children: [
+          for (var i = 0; i < 14; i++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, i),
+              child: Text(_matchModeLabel(i)),
+            ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (!wasPaused && paused && !p.ended && foreground) _togglePause();
+    if (choice != null && choice != session.difficulty) {
+      await _restart(finished: p.ended, difficulty: choice);
+    }
+  }
+
+  Future<void> _copyResult() async {
+    final text = 'Puzmori · ${p.info.name(s.language.value)}\n'
+        '${t('score')}: ${p.score} · ${t('moves')}: ${p.moves}\n'
+        'https://wonjongseo.github.io/puzmori/';
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      _message(t('resultCopied'));
+    } on PlatformException {
+      _message(t('supportCopyFailed'));
+    } on MissingPluginException {
+      _message(t('supportCopyFailed'));
+    }
   }
 
   Future<void> _leave() async {
@@ -811,6 +855,15 @@ class _PlayScreenState extends State<PlayScreen>
                   child: Column(
                     children: [
                       if (networkGame) _matchHeader(),
+                      if (!networkGame && session.daily == null && p.info.id == 'match3')
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: OutlinedButton.icon(
+                            onPressed: busy ? null : _chooseMatchMode,
+                            icon: const Icon(Icons.tune_rounded),
+                            label: Text(_matchModeLabel(session.difficulty)),
+                          ),
+                        ),
                       Row(
                         children: [
                           Expanded(
@@ -921,7 +974,7 @@ class _PlayScreenState extends State<PlayScreen>
                             p.detail == '● GO!'
                                 ? '● ${t('go')}'
                                 : p is MatchPuzzle
-                                ? '${t('movesLeft')}: ${math.max(0, 30 - p.moves)}'
+                                ? ((p as MatchPuzzle).endless ? t('endlessMode') : '${t('movesLeft')}: ${math.max(0, (p as MatchPuzzle).moveLimit - p.moves)}')
                                 : p.detail,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -1116,7 +1169,7 @@ class _PlayScreenState extends State<PlayScreen>
                               children: [
                                 for (final k in p.buttons)
                                   _key(
-                                    k.text,
+                                    p is MatchPuzzle && k.code == -99 ? t('finishRun') : k.text,
                                     () => _interact(() => p.action(k.code)),
                                   ),
                               ],
@@ -1611,6 +1664,17 @@ class _PlayScreenState extends State<PlayScreen>
               onPressed: busy ? null : () => _restart(finished: true),
               child: Text(t('again')),
             ),
+          ),
+          if (p is MatchPuzzle && p.won && (p as MatchPuzzle).stage > 0 && (p as MatchPuzzle).stage < 10)
+            FilledButton.tonalIcon(
+              onPressed: busy ? null : () => _restart(finished: true, difficulty: session.difficulty + 1),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: Text(t('nextStage')),
+            ),
+          OutlinedButton.icon(
+            onPressed: busy ? null : _copyResult,
+            icon: const Icon(Icons.copy_rounded),
+            label: Text(t('copyResult')),
           ),
           TextButton(onPressed: busy ? null : _leave, child: Text(t('back'))),
         ],
