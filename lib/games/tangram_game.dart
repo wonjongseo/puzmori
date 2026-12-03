@@ -23,6 +23,7 @@ class TangramPuzzle extends Puzzle {
       ],
     ];
     final layout = layouts[random(layouts.length)];
+    solutionLayout = layout;
     target = List.filled(size, 0);
     for (final polygon in layout) {
       final mask = _mask(polygon);
@@ -47,6 +48,7 @@ class TangramPuzzle extends Puzzle {
     [(1, 3), (2, 2), (3, 3)],
   ];
   late final List<int> target;
+  late final List<List<(int, int)>> solutionLayout;
 
   List<(int, int)> piece(int index, {int? rotation, bool? flipped}) {
     final turns = rotation ?? meta[index] % 4;
@@ -116,6 +118,36 @@ class TangramPuzzle extends Puzzle {
     } else if (selected >= 0 && code == -2) {
       meta[selected] = (meta[selected] + 4) % 8;
     }
+  }
+
+  @override
+  bool get canHint => true;
+
+  @override
+  bool hint() {
+    if (ended) return false;
+    final oldSelection = selected;
+    final oldMeta = List<int>.of(meta);
+    for (var index = 0; index < 7; index++) {
+      if (aux[index] >= 0) continue;
+      final points = solutionLayout[index];
+      final x = points.map((v) => v.$1).reduce(math.min);
+      final y = points.map((v) => v.$2).reduce(math.min);
+      final expected = points.map((v) => (v.$1 - x, v.$2 - y)).toSet();
+      for (var mode = 0; mode < 8; mode++) {
+        final shape = piece(index, rotation: mode % 4, flipped: mode >= 4);
+        if (!shape.every(expected.contains)) continue;
+        selected = index;
+        meta[index] = mode;
+        final before = moves;
+        tap(y * cols + x);
+        if (moves > before) return true;
+        break;
+      }
+    }
+    selected = oldSelection;
+    meta = oldMeta;
+    return false;
   }
 
   @override
