@@ -30,7 +30,20 @@ class MainActivity : FlutterActivity() {
         nearbyChannel = NearbyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/support")
             .setMethodCallHandler { call, result ->
-                if (call.method != "openEmail") {
+                if (call.method == "openPrivacy") {
+                    try {
+                        val uri = Uri.parse(call.argument<String>("uri") ?: "")
+                        if (uri.scheme == "https" && uri.host == "wonjongseo.github.io" &&
+                            uri.path == "/puzmori/privacy.html") {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                } else if (call.method != "openEmail") {
                     result.notImplemented()
                 } else {
                     val raw = call.argument<String>("uri")
