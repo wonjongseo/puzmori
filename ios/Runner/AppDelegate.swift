@@ -19,6 +19,7 @@ import UserNotifications
   private let selection = UISelectionFeedbackGenerator()
   private let light = UIImpactFeedbackGenerator(style: .light)
   private let medium = UIImpactFeedbackGenerator(style: .medium)
+  private let heavy = UIImpactFeedbackGenerator(style: .heavy)
   private let notification = UINotificationFeedbackGenerator()
 
   override func application(
@@ -213,7 +214,12 @@ import UserNotifications
           if args["haptic"] as? Bool == true {
             switch cue {
             case "select": self.selection.selectionChanged()
-            case "move", "hint", "swipe", "drop", "bounce", "ready": self.light.impactOccurred()
+            case "drop": self.heavy.impactOccurred()
+            case "bounce": self.medium.impactOccurred()
+            case "move":
+              if (args["game"] as? String) == "nuts_bolts" { self.medium.impactOccurred() }
+              else { self.light.impactOccurred() }
+            case "hint", "swipe", "ready": self.light.impactOccurred()
             case "match": self.medium.impactOccurred()
             case "win": self.notification.notificationOccurred(.success)
             case "loss": self.notification.notificationOccurred(.warning)
@@ -222,6 +228,7 @@ import UserNotifications
             self.selection.prepare()
             self.light.prepare()
             self.medium.prepare()
+            self.heavy.prepare()
             self.notification.prepare()
           }
           if let bytes = args["sound"] as? FlutterStandardTypedData {
