@@ -184,7 +184,7 @@ class _GardenHomeState extends State<GardenHome> {
       }
       var difficulty = 1;
       if (session == null &&
-          (info.id == 'sudoku' || info.id == 'minesweeper') &&
+          (info.id == 'sudoku' || info.id == 'minesweeper' || info.id == 'nonogram') &&
           day == null) {
         if (!mounted) return;
         final value = await showDialog<int>(
@@ -192,11 +192,18 @@ class _GardenHomeState extends State<GardenHome> {
           builder: (c) => SimpleDialog(
             title: Text(t('difficulty')),
             children: [
-              for (var i = 0; i < 3; i++)
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(c, i),
-                  child: Text(t(['easy', 'normal', 'hard'][i])),
-                ),
+              if (info.id == 'nonogram')
+                for (final option in [(1, '5 × 5'), (2, '7 × 7'), (3, '10 × 10')])
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(c, option.$1),
+                    child: Text(option.$2),
+                  )
+              else
+                for (var i = 0; i < 3; i++)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(c, i),
+                    child: Text(t(['easy', 'normal', 'hard'][i])),
+                  ),
             ],
           ),
         );
