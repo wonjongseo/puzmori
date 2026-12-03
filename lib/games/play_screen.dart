@@ -115,6 +115,7 @@ class _PlayScreenState extends State<PlayScreen>
     unawaited(
       GameFeedback.startMusic(
         arcade: p.info.live && p is! FruitPuzzle,
+        theme: p.info.genre.name,
         playInSilent: silent,
       ),
     );
