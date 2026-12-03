@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../games/catalog.dart';
 import 'text.dart';
+import 'progression.dart';
 import '../games/engine.dart';
 
 String dayKey(DateTime d) =>
@@ -82,6 +83,17 @@ class PlayerStore extends GetxController {
   final records = <String, Map<String, int>>{}.obs;
   final challenges = <String>{}.obs;
   final recent = <String>[].obs;
+  final attendance = <String, int>{}.obs;
+  final weeklyClaims = <String>{}.obs;
+  final roundsByDay = <String, int>{}.obs;
+  final winsByDay = <String, int>{}.obs;
+  bool _claiming = false;
+  String get today => dayKey(DateTime.now());
+  int get streak => consecutiveDays(attendance.keys, attendance.containsKey(today) ? today : shiftDay(today, -1));
+  WeeklyActivity get week => weeklyActivity(roundsByDay, winsByDay, today);
+  bool get canCheckIn => !attendance.containsKey(today) && !attendance.keys.any((d) => d.compareTo(today) > 0);
+  bool get canClaimWeek => week.completed && !weeklyClaims.contains(weekStart(today)) && !weeklyClaims.any((d) => d.compareTo(weekStart(today)) > 0);
+
   final storageWarning = false.obs;
   bool _ready = false;
   int _runCounter = 0;
@@ -142,7 +154,19 @@ class PlayerStore extends GetxController {
         }
       }
       for (final r in await _db!.query('daily')) {
-        challenges.add(r['k'] as String);
+        final key = r['k'] as String;
+        final parts = key.split(':');
+        if (parts.length == 3 && parts.first == 'attendance') {
+          final reward = int.tryParse(parts[2]);
+          if (reward == 25 || reward == 100) {
+            attendance[parts[1]] = reward!;
+            xp.value += reward;
+          }
+        } else if (parts.length == 2 && parts.first == 'weekly') {
+          if (weeklyClaims.add(parts[1])) xp.value += 150;
+        } else {
+          challenges.add(key);
+        }
       }
       for (final r in await _db!.query('results')) {
         _addStats(r);
@@ -161,6 +185,58 @@ class PlayerStore extends GetxController {
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     } catch (_) {
       storageWarning.value = true;
+    }
+  }
+
+  Future<bool> _saveReward(String key) async {
+    if (!_ready || _db == null) {
+      storageWarning.value = true;
+      return false;
+    }
+    try {
+      return await _db!.transaction((tx) async {
+        final previous = await tx.query('daily', where: 'k = ?', whereArgs: [key], limit: 1);
+        if (previous.isNotEmpty) return false;
+        if (key.startsWith('attendance:')) {
+          final prefix = key.substring(0, key.lastIndexOf(':') + 1);
+          final existing = await tx.query('daily', where: 'k LIKE ?', whereArgs: ['$prefix%'], limit: 1);
+          if (existing.isNotEmpty) return false;
+        }
+        await tx.insert('daily', {'k': key});
+        return true;
+      });
+    } catch (_) {
+      storageWarning.value = true;
+      return false;
+    }
+  }
+
+  Future<int> checkIn() async {
+    if (_claiming || !canCheckIn) return 0;
+    _claiming = true;
+    final date = today;
+    try {
+      final reward = attendanceReward(consecutiveDays(attendance.keys, shiftDay(date, -1)) + 1);
+      if (!await _saveReward('attendance:$date:$reward')) return 0;
+      attendance[date] = reward;
+      xp.value += reward;
+      return reward;
+    } finally {
+      _claiming = false;
+    }
+  }
+
+  Future<int> claimWeek() async {
+    if (_claiming || !canClaimWeek) return 0;
+    _claiming = true;
+    final start = weekStart(today);
+    try {
+      if (!await _saveReward('weekly:$start')) return 0;
+      weeklyClaims.add(start);
+      xp.value += 150;
+      return 150;
+    } finally {
+      _claiming = false;
     }
   }
 
@@ -238,6 +314,9 @@ class PlayerStore extends GetxController {
       'wins': (a['wins'] ?? 0) + w,
       'seconds': (a['seconds'] ?? 0) + (r['seconds'] as int),
     };
+    final date = dayKey(DateTime.fromMillisecondsSinceEpoch(r['created'] as int));
+    roundsByDay[date] = (roundsByDay[date] ?? 0) + 1;
+    winsByDay[date] = (winsByDay[date] ?? 0) + w;
     total.value++;
     wins.value += w;
     xp.value += e;
@@ -327,6 +406,10 @@ class PlayerStore extends GetxController {
     recent.clear();
     records.clear();
     challenges.clear();
+    attendance.clear();
+    weeklyClaims.clear();
+    roundsByDay.clear();
+    winsByDay.clear();
     xp.value = 0;
     total.value = 0;
     wins.value = 0;
