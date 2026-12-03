@@ -18,6 +18,7 @@
         android:label="Puzmori"
         android:name="${applicationName}"
         android:icon="@drawable/puzmori_icon">
+        <meta-data android:name="puzmori.billingKey" android:value="${billingKey}"/>
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />
         <activity
             android:name=".MainActivity"
