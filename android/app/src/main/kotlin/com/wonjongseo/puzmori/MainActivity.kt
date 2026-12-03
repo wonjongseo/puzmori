@@ -151,7 +151,12 @@ class MainActivity : FlutterActivity() {
                                     HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
                                 "loss" -> if (Build.VERSION.SDK_INT >= 30)
                                     HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-                                "move", "hint", "swipe", "drop", "bounce", "ready" -> HapticFeedbackConstants.VIRTUAL_KEY
+                                "drop" -> HapticFeedbackConstants.LONG_PRESS
+                                "bounce" -> if (Build.VERSION.SDK_INT >= 27)
+                                    HapticFeedbackConstants.TEXT_HANDLE_MOVE else HapticFeedbackConstants.VIRTUAL_KEY
+                                "move" -> if (call.argument<String>("game") == "nuts_bolts")
+                                    HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.VIRTUAL_KEY
+                                "hint", "swipe", "ready" -> HapticFeedbackConstants.VIRTUAL_KEY
                                 else -> HapticFeedbackConstants.CLOCK_TICK
                             }
                             window.decorView.performHapticFeedback(kind)
