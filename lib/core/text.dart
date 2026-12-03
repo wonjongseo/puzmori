@@ -28,6 +28,9 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'practiceInput': ["Try the controls","조작해 보기","操作してみる","尝试操作","Prueba los controles"],
+  'practiceAction': ["Make a game move","게임 동작 수행하기","ゲームの手を進める","执行游戏动作","Realiza una jugada"],
+  'practiceComplete': ["Complete a practice game","연습 게임 성공하기","練習ゲームをクリア","完成练习游戏","Completa una partida de práctica"],
   'threeLayers': ['Pyramid · 3 layers', '피라미드 · 3층', 'ピラミッド・3層', '金字塔 · 三层', 'Pirámide · 3 capas'],
   'removeAds': ["Remove ads","광고 제거","広告を削除","移除广告","Eliminar anuncios"],
   'removeAdsNote': ["One-time purchase. Removes all ads; supported hints are free.","일회성 구매. 모든 광고 제거 및 지원 게임 힌트 무료.","買い切り。全広告を削除し、対応ゲームのヒントが無料になります。","一次购买，移除全部广告，支持的提示免费。","Compra única. Elimina todos los anuncios y ofrece pistas gratuitas donde estén disponibles."],
