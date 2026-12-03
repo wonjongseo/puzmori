@@ -28,6 +28,13 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'removeAds': ["Remove ads","광고 제거","広告を削除","移除广告","Eliminar anuncios"],
+  'removeAdsNote': ["One-time purchase. Removes all ads; supported hints are free.","일회성 구매. 모든 광고 제거 및 지원 게임 힌트 무료.","買い切り。全広告を削除し、対応ゲームのヒントが無料になります。","一次购买，移除全部广告，支持的提示免费。","Compra única. Elimina todos los anuncios y ofrece pistas gratuitas donde estén disponibles."],
+  'restorePurchases': ["Restore purchases","구매 복원","購入を復元","恢复购买","Restaurar compras"],
+  'purchaseOwned': ["Ad-free is active","광고 제거 적용 중","広告なしが有効","已启用无广告","Sin anuncios activo"],
+  'purchaseUnavailable': ["Store unavailable or product not configured. Try again later.","스토어에 연결할 수 없거나 상품이 준비되지 않았어요.","ストアに接続できないか商品が未設定です。","商店不可用或商品未配置。","Tienda no disponible o producto sin configurar."],
+  'purchasePending': ["Payment pending. Ads remain until the store confirms purchase.","결제 대기 중. 스토어가 구매를 확인하면 광고가 제거돼요.","決済保留中。ストアの確認後に広告を削除します。","付款待确认，商店确认后移除广告。","Pago pendiente. Los anuncios se eliminarán cuando la tienda confirme."],
+  'noPurchase': ["No verified purchase found.","확인된 구매 내역이 없어요.","確認済みの購入が見つかりません。","未找到已验证的购买。","No se encontró una compra verificada."],
   'dailyReminder': ["Daily reminder","일일 알림","毎日のリマインダー","每日提醒","Recordatorio diario"],
   'reminderNote': ["Local reminder around 19:00. System scheduling may delay delivery.","현지 시간 오후 7시 전후에 알림을 보내요. 시스템에 따라 늦어질 수 있어요.","現地時刻19時頃に通知。OSにより遅れる場合があります。","当地时间19点左右提醒，系统可能延迟送达。","Aviso local hacia las 19:00; el sistema puede retrasarlo."],
   'reminderBody': ["Today's puzzles are waiting in your garden.","오늘의 퍼즐이 정원에서 기다리고 있어요.","今日のパズルが庭で待っています。","今天的益智挑战正在花园等你。","Los puzles de hoy te esperan en el jardín."],
