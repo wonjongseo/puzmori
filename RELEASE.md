@@ -31,26 +31,32 @@ open ios/Runner.xcworkspace
 `Runner.xcodeproj`가 아니라 `Runner.xcworkspace`를 열어야 한다. Debug/Release/Profile 각각의 Flutter xcconfig는 해당 Pods-Runner 설정을 포함한다. CocoaPods가 설치되지 않은 Mac은 먼저 설치한다. GeneratedPluginRegistrant 파일은 생성물이므로 직접 수정하지 않는다. 필요 시 CLI에서 `flutter run --dart-define=ADMOB_TEST_MODE=true`로 기기 빌드를 시도한다. iOS 빌드 성공은 실제 Mac/기기에서 확인해야 한다.
 
 ## AdMob
-- 디버그: 샘플 광고 단위, Release에서 테스트하려면 `--dart-define=ADMOB_TEST_MODE=true`.
-- 운영 광고 없는 빌드: `--dart-define=ADMOB_ENABLED=false`.
-- 실제 광고: `ADMOB_PRODUCTION_ENABLED=true`와 3개 광고 단위가 모두 유효할 때만 요청한다. 샘플 광고 단위는 운영에서 거부하며 UMP canRequestAds를 확인한다.
-- AdMob 계정에서 Android/iOS 각각 앱/배너/전면/보상 단위를 생성한다. Native App ID는 물결표(~), 광고 단위 ID는 슬래시(/)를 포함한다.
-- Android: 로컬의 `android/gradle.properties` 또는 사용자 Gradle 설정 파일에 `admobAppId=실제_ANDROID_APP_ID`를 설정한다. 기본값은 Google 샘플 앱 ID이다.
-- iOS: `ios/Runner/Info.plist`의 GADApplicationIdentifier를 실제 iOS 앱 ID로 교체한다. 현재 샘플 앱 ID다.
-- 실제 운영 빌드 예시 (아래 값은 **자리표시자**, 실제 광고 단위로 교체해야 한다):
+- Android/iOS 앱 식별자는 `com.wonjongseo.puzmori`이며, 운영용 App ID 및 3개 광고 단위가 기본값으로 등록되어 있다.
+- 디버그: Google 공식 샘플 광고 단위만 사용. Release/Profile에서 테스트하려면 `--dart-define=ADMOB_TEST_MODE=true`. 네이티브 App ID는 실제 Puzmori ID를 사용한다.
+- Release는 운영 광고 기본 활성화. Profile은 기본 비활성화이며 별도 테스트 또는 운영 플래그 필요. 운영 광고 없는 빌드: `--dart-define=ADMOB_ENABLED=false` 또는 Release에서 `--dart-define=ADMOB_PRODUCTION_ENABLED=false`(명시적 테스트 모드는 별도).
+- 광고 ID는 기존 ADMOB_ANDROID_* / ADMOB_IOS_* 환경 변수로 필요한 경우 재정의 가능. 잘못된 형식 또는 Google 샘플 광고 단위는 운영에서 거부하며 UMP canRequestAds를 확인한다.
+- Android App ID: `ca-app-pub-9712392194582442~6789141649` (Gradle 기본값, admobAppId로 재정의 가능). iOS App ID: `ca-app-pub-9712392194582442~6804172258` (Info.plist).
+- 운영 광고 단위 및 보상형 상품명 Reward:
+
+| 플랫폼 | 배너 | 전면 | 보상형 |
+|---|---|---|---|
+| Android | ca-app-pub-9712392194582442/7076082102 | ca-app-pub-9712392194582442/2686245106 | ca-app-pub-9712392194582442/7747000092 |
+| iOS | ca-app-pub-9712392194582442/9223733297 | ca-app-pub-9712392194582442/6050775043 | ca-app-pub-9712392194582442/1084941711 |
+
+- 운영 빌드 (서명 준비 및 운영 승인 후):
 
 ```bash
-flutter build appbundle --release \
-  --dart-define=ADMOB_PRODUCTION_ENABLED=true \
-  --dart-define=ADMOB_ANDROID_BANNER=YOUR_ANDROID_BANNER_UNIT_ID \
-  --dart-define=ADMOB_ANDROID_INTERSTITIAL=YOUR_ANDROID_INTERSTITIAL_UNIT_ID \
-  --dart-define=ADMOB_ANDROID_REWARDED=YOUR_ANDROID_REWARDED_UNIT_ID
+flutter build appbundle --release
 # macOS / Xcode / Apple 서명 준비 이후
-flutter build ipa --release \
-  --dart-define=ADMOB_PRODUCTION_ENABLED=true \
-  --dart-define=ADMOB_IOS_BANNER=YOUR_IOS_BANNER_UNIT_ID \
-  --dart-define=ADMOB_IOS_INTERSTITIAL=YOUR_IOS_INTERSTITIAL_UNIT_ID \
-  --dart-define=ADMOB_IOS_REWARDED=YOUR_IOS_REWARDED_UNIT_ID
+flutter build ipa --release
+```
+
+- 테스트 광고 빌드:
+
+```bash
+flutter run --dart-define=ADMOB_TEST_MODE=true
+flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
+flutter build ipa --release --dart-define=ADMOB_TEST_MODE=true
 ```
 
 - UMP: AdMob Privacy & messaging에서 적용 지역 메시지 설정·게시. EEA/UK/스위스 등 대상 지역 테스트, SDK 요구 개인정보 옵션 제공 확인.
