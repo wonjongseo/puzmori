@@ -42,8 +42,8 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(flutter.minSdkVersion, 23)
-        // Test App ID; release production requires -PadmobAppId=... (see RELEASE.md).
-        manifestPlaceholders["admobAppId"] = providers.gradleProperty("admobAppId").orElse("ca-app-pub-3940256099942544~3347511713").get()
+        // Puzmori production App ID; override only for a separate AdMob app (see RELEASE.md).
+        manifestPlaceholders["admobAppId"] = providers.gradleProperty("admobAppId").orElse("ca-app-pub-9712392194582442~6789141649").get()
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
