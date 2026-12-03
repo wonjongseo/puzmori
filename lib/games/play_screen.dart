@@ -728,7 +728,9 @@ class _PlayScreenState extends State<PlayScreen>
     _save();
   }
 
-  String _matchModeLabel(int difficulty) => difficulty == 3
+  String _modeLabel(int difficulty) => p.info.id == 'mahjong'
+      ? t(difficulty >= 2 ? 'twoLayers' : 'oneLayer')
+      : difficulty == 3
       ? t('endlessMode')
       : difficulty >= 4
       ? '${t('stageMode')} ${difficulty - 3}'
@@ -743,10 +745,10 @@ class _PlayScreenState extends State<PlayScreen>
       builder: (c) => SimpleDialog(
         title: Text(t('difficulty')),
         children: [
-          for (var i = 0; i < 14; i++)
+          for (final i in p.info.id == 'mahjong' ? [1, 2] : List.generate(14, (i) => i))
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, i),
-              child: Text(_matchModeLabel(i)),
+              child: Text(_modeLabel(i)),
             ),
         ],
       ),
@@ -855,13 +857,13 @@ class _PlayScreenState extends State<PlayScreen>
                   child: Column(
                     children: [
                       if (networkGame) _matchHeader(),
-                      if (!networkGame && session.daily == null && p.info.id == 'match3')
+                      if (!networkGame && session.daily == null && const {'match3', 'mahjong'}.contains(p.info.id))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: OutlinedButton.icon(
                             onPressed: busy ? null : _chooseMatchMode,
                             icon: const Icon(Icons.tune_rounded),
-                            label: Text(_matchModeLabel(session.difficulty)),
+                            label: Text(_modeLabel(session.difficulty)),
                           ),
                         ),
                       Row(
