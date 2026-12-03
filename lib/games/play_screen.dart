@@ -742,7 +742,7 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   List<int> get _availableModes {
-    if (p.info.id == 'mahjong') return [1, 2];
+    if (p.info.id == 'mahjong') return [1, 2, 3];
     if (p is SolitairePuzzle) return [0, 1];
     if (p is SortPuzzle) return [0, 1, 2];
     if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return [1, 2, 3];
@@ -750,7 +750,7 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   String _modeLabel(int difficulty) {
-    if (p.info.id == 'mahjong') return t(difficulty >= 2 ? 'twoLayers' : 'oneLayer');
+    if (p.info.id == 'mahjong') return t(difficulty >= 3 ? 'threeLayers' : difficulty >= 2 ? 'twoLayers' : 'oneLayer');
     if (p is SolitairePuzzle) return t(difficulty == 0 ? 'relaxedMode' : 'normal');
     if (p is SortPuzzle) return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0 ? 3 : difficulty >= 2 ? 6 : 4}';
     if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return '${t('stageMode')} $difficulty';
@@ -1662,7 +1662,7 @@ class _PlayScreenState extends State<PlayScreen>
         : const EdgeInsets.all(1.6);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final match = p is MatchPuzzle;
-    final visualSymbol = symbols.indexOf(label);
+    final visualSymbol = symbols.indexOf(label.replaceAll(RegExp('[²³✦]'), ''));
     final cute =
         (p.info.id == 'match3' ||
             p.info.id == 'memory' ||
@@ -1670,8 +1670,12 @@ class _PlayScreenState extends State<PlayScreen>
             p.info.id == 'mahjong' ||
             p.info.id == 'water_sort') &&
         visualSymbol > 0;
+    final tileHeight = p is PairPuzzle && p.info.id == 'mahjong' ? (p as PairPuzzle).height(i) : 0;
     final baseChild = cute
-        ? GardenArt(kind: visualSymbol - 1, size: cell * .86)
+        ? Stack(alignment: Alignment.center, children: [
+            GardenArt(kind: visualSymbol - 1, size: cell * .86),
+            if (tileHeight > 1 || label.startsWith('✦')) Positioned(top: 0, right: 0, child: Text(tileHeight > 1 ? '$tileHeight' : '✦', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white))),
+          ])
         : Text(
             label,
             textAlign: TextAlign.center,
@@ -1757,7 +1761,7 @@ class _PlayScreenState extends State<PlayScreen>
           color: selected
               ? Colors.white
               : Colors.white.withValues(alpha: s.highContrast.value ? .85 : tone == 0 ? .05 : .12),
-          width: selected ? 2.3 : s.highContrast.value ? 1.6 : 1,
+          width: selected ? 2.3 : s.highContrast.value ? 1.6 : tileHeight > 1 ? 1.8 : 1,
         ),
         boxShadow: selected
             ? [
