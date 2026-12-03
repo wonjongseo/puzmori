@@ -614,7 +614,7 @@ class _PlayScreenState extends State<PlayScreen>
 
   Future<void> _hint() async {
     if (busy || paused || p.ended || !p.canHint) return;
-    if (freeHints <= 0 && !widget.practice) {
+    if (freeHints <= 0 && !widget.practice && !ads.adFree.value) {
       if (!ads.rewardReady.value) {
         _message(t('noAd'));
         return;
@@ -659,7 +659,7 @@ class _PlayScreenState extends State<PlayScreen>
     var ok = false;
     _interact(() => ok = p.hint(), cue: GameCue.hint);
     if (ok) {
-      if (!widget.practice) setState(() => freeHints--);
+      if (!widget.practice && !ads.adFree.value) setState(() => freeHints--);
       _save();
     } else {
       _message(t('noHint'));
@@ -1253,12 +1253,12 @@ class _PlayScreenState extends State<PlayScreen>
                                   () => FilledButton.tonalIcon(
                                     onPressed: paused || busy ? null : _hint,
                                     icon: Icon(
-                                      freeHints > 0
+                                      (freeHints > 0 || ads.adFree.value || widget.practice)
                                           ? Icons.lightbulb_outline
                                           : Icons.ondemand_video,
                                     ),
                                     label: Text(
-                                      freeHints > 0
+                                      (freeHints > 0 || ads.adFree.value || widget.practice)
                                           ? '${t('hint')} ($freeHints)'
                                           : ads.rewardReady.value
                                           ? t('adHint')
