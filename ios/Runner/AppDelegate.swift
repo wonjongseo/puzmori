@@ -35,12 +35,19 @@ import UIKit
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
     supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
     supportChannel?.setMethodCallHandler { call, result in
-      guard call.method == "openEmail" else { result(FlutterMethodNotImplemented); return }
+      guard call.method == "openEmail" || call.method == "openPrivacy" else {
+        result(FlutterMethodNotImplemented); return
+      }
       guard let args = call.arguments as? [String: Any],
             let raw = args["uri"] as? String,
-            let url = URL(string: raw), url.scheme == "mailto" else {
+            let url = URL(string: raw) else {
         result(false); return
       }
+      let valid = call.method == "openEmail"
+        ? url.scheme == "mailto"
+        : url.scheme == "https" && url.host == "wonjongseo.github.io" &&
+          url.path == "/puzmori/privacy.html"
+      guard valid else { result(false); return }
       DispatchQueue.main.async {
         UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
       }
