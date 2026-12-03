@@ -187,6 +187,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
     'block_escape' => EscapePuzzle(info, seed),
     'mirror' => MirrorPuzzle(info, seed),
     'gomoku' || 'tic_tac_toe' || 'connect4' => LinePuzzle(info, seed),
+    'solitaire' when difficulty >= 2 => PyramidSolitairePuzzle(info, seed),
     'solitaire' => SolitairePuzzle(info, seed, difficulty: difficulty),
     'checkers' => CheckersPuzzle(info, seed),
     'othello' => ReversiPuzzle(info, seed),
