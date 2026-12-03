@@ -18,9 +18,11 @@ jobs:
           cache: true
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-0
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+        if: success() || failure()
+      - run: dart format --output=none --set-exit-if-changed lib test
+        if: always()
   android:
     runs-on: ubuntu-latest
     steps:
@@ -36,6 +38,11 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build apk --debug --dart-define=ADMOB_TEST_MODE=true
+      - run: flutter build appbundle --release --dart-define=ADMOB_TEST_MODE=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puzmori-test-aab
+          path: build/app/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         with:
           name: puzmori-test-apk
@@ -51,3 +58,4 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build ios --debug --no-codesign --dart-define=ADMOB_TEST_MODE=true
+      - run: flutter build ios --release --no-codesign --dart-define=ADMOB_TEST_MODE=true
