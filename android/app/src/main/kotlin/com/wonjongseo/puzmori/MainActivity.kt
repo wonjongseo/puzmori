@@ -27,10 +27,20 @@ class MainActivity : FlutterActivity() {
     private var lanChannel: LanChannel? = null
     private var nearbyChannel: NearbyChannel? = null
     private var musicPlayer: MediaPlayer? = null
+    private var purchases: RemoveAdsBilling? = null
     private var reminderPermission: Triple<String, String, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        purchases = RemoveAdsBilling(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/purchase")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "status", "restore" -> purchases?.status(result) ?: result.success(null)
+                    "buy" -> purchases?.purchase(result) ?: result.success(null)
+                    else -> result.notImplemented()
+                }
+            }
         lanChannel = LanChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         nearbyChannel = NearbyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/support")
@@ -268,6 +278,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        purchases?.close()
+        purchases = null
         lanChannel?.stop()
         nearbyChannel?.stop()
         stopSounds()
