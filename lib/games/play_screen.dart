@@ -580,6 +580,7 @@ class _PlayScreenState extends State<PlayScreen>
           : GameCue.loss,
     );
     if (p.won) _burst(0, win: true);
+    unawaited(_requestReviewIfEligible());
   }
 
   void _togglePause() {
@@ -773,11 +774,34 @@ class _PlayScreenState extends State<PlayScreen>
     }
   }
 
+  Future<void> _requestReviewIfEligible() async {
+    if (s.reviewRequested.value || s.total.value < 20 || networkGame) return;
+    s.reviewRequested.value = true;
+    await s.setting('reviewRequested', 'true');
+    if (!mounted || !foreground || ads.overlay.value) return;
+    try {
+      await const MethodChannel('puzmori/support').invokeMethod<void>('requestReview');
+    } on PlatformException {
+      // The store controls availability and display frequency.
+    } on MissingPluginException {
+      // No review prompt on unsupported platforms.
+    }
+  }
+
   Future<void> _copyResult() async {
     final text = 'Puzmori · ${p.info.name(s.language.value)}\n'
         '${t('score')}: ${p.score} · ${t('moves')}: ${p.moves}\n'
         'https://wonjongseo.github.io/puzmori/';
     try {
+      var opened = false;
+      try {
+        opened = await const MethodChannel('puzmori/support').invokeMethod<bool>('shareResult', {'text': text}) ?? false;
+      } on PlatformException {
+        // Clipboard remains available if sharing is unsupported.
+      } on MissingPluginException {
+        // Clipboard remains available if sharing is unsupported.
+      }
+      if (opened) return;
       await Clipboard.setData(ClipboardData(text: text));
       _message(t('resultCopied'));
     } on PlatformException {
@@ -1581,7 +1605,7 @@ class _PlayScreenState extends State<PlayScreen>
             p.info.id == 'mahjong' ||
             p.info.id == 'water_sort') &&
         visualSymbol > 0;
-    final child = cute
+    final baseChild = cute
         ? GardenArt(kind: visualSymbol - 1, size: cell * .86)
         : Text(
             label,
@@ -1603,6 +1627,23 @@ class _PlayScreenState extends State<PlayScreen>
               color: fg,
             ),
           );
+    final numberedColor = s.highContrast.value && tone > 0 && label.isNotEmpty &&
+        (p is SortPuzzle || const {'match3', 'memory', 'triple_tile', 'mahjong'}.contains(p.info.id));
+    final child = numberedColor ? Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(child: baseChild),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),
+            child: Text('$tone', style: TextStyle(color: Colors.white, fontSize: math.min(12, cell * .3), fontWeight: FontWeight.w900)),
+          ),
+        ),
+      ],
+    ) : baseChild;
     final visual = p.info.live || reduceMotion
         ? child
         : AnimatedSwitcher(
@@ -1650,8 +1691,8 @@ class _PlayScreenState extends State<PlayScreen>
         border: Border.all(
           color: selected
               ? Colors.white
-              : Colors.white.withValues(alpha: tone == 0 ? .05 : .12),
-          width: selected ? 2.3 : 1,
+              : Colors.white.withValues(alpha: s.highContrast.value ? .85 : tone == 0 ? .05 : .12),
+          width: selected ? 2.3 : s.highContrast.value ? 1.6 : 1,
         ),
         boxShadow: selected
             ? [
@@ -1675,7 +1716,7 @@ class _PlayScreenState extends State<PlayScreen>
     return Semantics(
       button: true,
       selected: selected,
-      label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label',
+      label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label${numberedColor ? ', $tone' : ''}',
       child: InkWell(
         onTap: () => _tapCell(i),
         onLongPress: () => _tapCell(i, hold: true),
@@ -1734,8 +1775,8 @@ class _PlayScreenState extends State<PlayScreen>
             ),
           OutlinedButton.icon(
             onPressed: busy ? null : _copyResult,
-            icon: const Icon(Icons.copy_rounded),
-            label: Text(t('copyResult')),
+            icon: const Icon(Icons.share_rounded),
+            label: Text(t('shareResult')),
           ),
           TextButton(onPressed: busy ? null : _leave, child: Text(t('back'))),
         ],
