@@ -28,6 +28,23 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'attendance': ["Daily check-in","일일 출석","毎日チェックイン","每日签到","Registro diario"],
+  'attendanceDone': ["Checked in today","오늘 출석 완료","本日チェックイン済み","今日已签到","Registro completado"],
+  'streak': ["Consecutive days","연속 출석일","連続日数","连续签到天数","Días consecutivos"],
+  'weekly': ["Weekly challenge","주간 챌린지","週間チャレンジ","每周挑战","Desafío semanal"],
+  'claimReward': ["Claim reward","보상 받기","報酬を受け取る","领取奖励","Reclamar recompensa"],
+  'rewardClaimed': ["Reward claimed","보상 수령 완료","報酬受取済み","已领取奖励","Recompensa recibida"],
+  'achievements': ["Achievements","업적","実績","成就","Logros"],
+  'firstWin': ["First victory","첫 승리","初勝利","首胜","Primera victoria"],
+  'tenWins': ["Ten victories","10회 승리","10勝","十次胜利","Diez victorias"],
+  'explorer': ["Play 10 different games","서로 다른 게임 10종 플레이","10種類のゲームをプレイ","游玩10款不同游戏","Juega 10 juegos distintos"],
+  'hundredRounds': ["Complete 100 games","100판 완료","100回プレイ完了","完成100局","Completa 100 partidas"],
+  'weekStreak': ["Seven-day streak","7일 연속 출석","7日連続チェックイン","连续签到7天","Racha de siete días"],
+  'mastery': ["Mastery","숙련도","熟練度","熟练度","Maestría"],
+  'performance': ["Game performance","게임 성과","ゲーム成績","游戏表现","Rendimiento"],
+  'performanceNote': ["Win rate by genre, not a measure of cognitive ability.","장르별 승률이며 실제 인지 능력을 측정하지 않아요.","ジャンル別勝率であり、認知能力の測定ではありません。","各类型胜率，不代表认知能力测量。","Tasa de victorias por género, no una medida de capacidad cognitiva."],
+  'randomGame': ["Surprise me","랜덤 게임","おまかせゲーム","随机游戏","Juego aleatorio"],
+  'rewardUnavailable': ["Reward unavailable. Check your saved data or device date.","보상을 받을 수 없어요. 저장 상태 또는 기기 날짜를 확인해주세요.","報酬を受け取れません。保存状態や端末の日付を確認してください。","无法领取奖励，请检查存储状态或设备日期。","No se pudo recibir la recompensa. Revisa los datos guardados o la fecha del dispositivo."],
   'supportTitle': ["Support","고객 지원","お問い合わせ・サポート","客户支持","Ayuda y soporte"],
   'supportBug': ["Report a bug","버그 신고","不具合を報告","报告问题","Informar de un error"],
   'supportInquiry': ["Contact us","문의하기","お問い合わせ","联系我们","Contactar"],
