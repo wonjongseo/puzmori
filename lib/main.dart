@@ -856,6 +856,46 @@ class _GardenHomeState extends State<GardenHome> {
             ),
           ),
         const SizedBox(height: 24),
+        _section(t('friendsCollection')),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 12,
+              children: [
+                for (var i = 0; i < gardenColors.length; i++)
+                  Builder(builder: (context) {
+                    final requiredXp = i * 200;
+                    final unlocked = s.xp.value >= requiredXp;
+                    return Semantics(
+                      label: '${t('friendsCollection')} ${i + 1}, ${t(unlocked ? 'friendUnlocked' : 'friendLocked')}, $requiredXp XP',
+                      child: SizedBox(
+                        width: 84,
+                        child: Column(
+                          children: [
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Opacity(
+                                  opacity: unlocked ? 1 : .24,
+                                  child: GardenArt(kind: i, size: 66),
+                                ),
+                                if (!unlocked) const Icon(Icons.lock_outline_rounded),
+                              ],
+                            ),
+                            Text('${i + 1} · $requiredXp XP', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
         _section(t('achievements')),
         Card(child: Column(children: [
           _achievement(t('firstWin'), s.wins.value >= 1),
