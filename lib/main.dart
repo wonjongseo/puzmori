@@ -1045,6 +1045,15 @@ class _GardenHomeState extends State<GardenHome> {
                     },
                   ),
                 SwitchListTile(
+                  title: Text(t('contrastBoard')),
+                  subtitle: Text(t('contrastBoardNote')),
+                  value: s.highContrast.value,
+                  onChanged: (v) {
+                    s.highContrast.value = v;
+                    unawaited(s.setting('highContrast', '$v'));
+                  },
+                ),
+                SwitchListTile(
                   title: Text(t('haptic')),
                   value: s.haptic.value,
                   onChanged: (v) {
