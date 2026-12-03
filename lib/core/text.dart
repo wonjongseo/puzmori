@@ -28,6 +28,7 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'threeLayers': ['Pyramid · 3 layers', '피라미드 · 3층', 'ピラミッド・3層', '金字塔 · 三层', 'Pirámide · 3 capas'],
   'removeAds': ["Remove ads","광고 제거","広告を削除","移除广告","Eliminar anuncios"],
   'removeAdsNote': ["One-time purchase. Removes all ads; supported hints are free.","일회성 구매. 모든 광고 제거 및 지원 게임 힌트 무료.","買い切り。全広告を削除し、対応ゲームのヒントが無料になります。","一次购买，移除全部广告，支持的提示免费。","Compra única. Elimina todos los anuncios y ofrece pistas gratuitas donde estén disponibles."],
   'restorePurchases': ["Restore purchases","구매 복원","購入を復元","恢复购买","Restaurar compras"],
