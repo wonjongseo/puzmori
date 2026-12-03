@@ -687,7 +687,7 @@ class MultiplayerMatch extends ChangeNotifier {
       phase = RoomPhase.lobby;
       await connect(joinedOffer!);
       _changed();
-    } catch (error) {
+    } catch (_) {
       phase = RoomPhase.ended;
       notice = 'connectionLost';
       _reconnecting = false;
