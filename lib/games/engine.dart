@@ -6,6 +6,7 @@ part 'match_games.dart';
 part 'logic_games.dart';
 part 'board_games.dart';
 part 'action_games.dart';
+part 'tangram_game.dart';
 
 class GameButton {
   const GameButton(this.text, this.code);
@@ -159,6 +160,7 @@ Puzzle createPuzzle(String id, int seed, {int difficulty = 1}) {
   final info = gameById(id);
   return switch (id) {
     'match3' || 'dice_merge' => MatchPuzzle(info, seed, difficulty: difficulty),
+    'tangram' when difficulty >= 2 => TangramPuzzle(info, seed),
     'block' || 'polygon_fill' || 'tangram' => BlocksPuzzle(info, seed),
     'merge2048' => NumberMerge(info, seed),
     'water_sort' ||
