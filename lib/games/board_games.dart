@@ -168,6 +168,100 @@ class SolitairePuzzle extends Puzzle {
   }
 }
 
+/// Pyramid solitaire: uncovered cards total thirteen; kings clear alone.
+/// A seeded complementary removal sequence guarantees an initial solution.
+class PyramidSolitairePuzzle extends Puzzle {
+  PyramidSolitairePuzzle(GameInfo info, int seed) : super(info, seed, 7, 7) {
+    final deck = List.generate(52, (i) => i + 1);
+    final order = [
+      for (var r = rows - 1; r >= 0; r--)
+        for (var c = 0; c <= r; c++) r * cols + c,
+    ];
+    for (var k = 0; k < order.length; k += 2) {
+      final ranks = [
+        for (var n = 1; n <= 6; n++)
+          if (deck.any((v) => _rank(v) == n) && deck.any((v) => _rank(v) == 13 - n)) n,
+      ];
+      final n = ranks[random(ranks.length)];
+      for (final (slot, rank) in [(order[k], n), (order[k + 1], 13 - n)]) {
+        final choices = deck.where((v) => _rank(v) == rank).toList();
+        final card = choices[random(choices.length)];
+        b[slot] = card;
+        deck.remove(card);
+      }
+    }
+    shuffle(deck);
+    aux = deck;
+    meta = [0]; // waste top
+  }
+  int _rank(int card) => (card - 1) % 13 + 1;
+  String _card(int card) => card == 0 ? '' :
+      '${const ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][_rank(card)]}${const ['♣', '♦', '♠', '♥'][(card - 1) ~/ 13]}';
+  bool exposed(int i) => valid(i) && b[i] > 0 &&
+      (i ~/ cols == rows - 1 || b[i + cols] == 0 && b[i + cols + 1] == 0);
+  @override
+  String label(int i) => _card(b[i]);
+  @override
+  int tone(int i) => b[i] == 0 ? 0 : (exposed(i) ? ((b[i] - 1) ~/ 13).isOdd ? 5 : 7 : 8);
+  @override
+  String get objective => '${28 - b.where((v) => v > 0).length}/28';
+  @override
+  List<GameButton> get buttons => [
+    GameButton('▤ ${aux.length}', 1),
+    if (meta[0] != 0) GameButton(_card(meta[0]), 2),
+  ];
+  @override
+  String get detail => '▱ ${_card(meta[0])}';
+  void _check() {
+    if (b.every((v) => v == 0)) win();
+  }
+
+  @override
+  void action(int code) {
+    if (ended) return;
+    if (code == 1 && aux.isNotEmpty) {
+      remember();
+      meta[0] = aux.removeLast();
+      selected = -1;
+      moves++;
+    } else if (code == 2 && meta[0] != 0) {
+      if (_rank(meta[0]) == 13) {
+        remember();
+        meta[0] = 0;
+        selected = -1;
+      } else {
+        selected = selected == -2 ? -1 : -2;
+      }
+    }
+  }
+
+  @override
+  void tap(int i) {
+    if (ended || !exposed(i)) return;
+    if (_rank(b[i]) == 13) {
+      remember();
+      b[i] = 0;
+      score += 10;
+    } else if (selected == -2 && meta[0] != 0 && _rank(b[i]) + _rank(meta[0]) == 13) {
+      remember();
+      b[i] = 0;
+      meta[0] = 0;
+      score += 10;
+    } else if (selected >= 0 && selected != i && exposed(selected) && _rank(b[i]) + _rank(b[selected]) == 13) {
+      remember();
+      b[selected] = 0;
+      b[i] = 0;
+      score += 20;
+    } else {
+      selected = selected == i ? -1 : i;
+      return;
+    }
+    selected = -1;
+    moves++;
+    _check();
+  }
+}
+
 class CheckersPuzzle extends Puzzle {
   CheckersPuzzle(GameInfo info, int seed) : super(info, seed, 8, 8) {
     for (var i = 0; i < size; i++) {
