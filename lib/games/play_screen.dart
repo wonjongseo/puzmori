@@ -729,13 +729,25 @@ class _PlayScreenState extends State<PlayScreen>
     _save();
   }
 
-  String _modeLabel(int difficulty) => p.info.id == 'mahjong'
-      ? t(difficulty >= 2 ? 'twoLayers' : 'oneLayer')
-      : difficulty == 3
-      ? t('endlessMode')
-      : difficulty >= 4
-      ? '${t('stageMode')} ${difficulty - 3}'
-      : t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()]);
+  List<int> get _availableModes {
+    if (p.info.id == 'mahjong') return [1, 2];
+    if (p is SolitairePuzzle) return [0, 1];
+    if (p is SortPuzzle) return [0, 1, 2];
+    if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return [1, 2, 3];
+    return List.generate(14, (i) => i);
+  }
+
+  String _modeLabel(int difficulty) {
+    if (p.info.id == 'mahjong') return t(difficulty >= 2 ? 'twoLayers' : 'oneLayer');
+    if (p is SolitairePuzzle) return t(difficulty == 0 ? 'relaxedMode' : 'normal');
+    if (p is SortPuzzle) return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0 ? 3 : difficulty >= 2 ? 6 : 4}';
+    if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return '${t('stageMode')} $difficulty';
+    return difficulty == 3
+        ? t('endlessMode')
+        : difficulty >= 4
+        ? '${t('stageMode')} ${difficulty - 3}'
+        : t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()]);
+  }
 
   Future<void> _chooseMatchMode() async {
     if (busy || networkGame || session.daily != null) return;
@@ -746,7 +758,7 @@ class _PlayScreenState extends State<PlayScreen>
       builder: (c) => SimpleDialog(
         title: Text(t('difficulty')),
         children: [
-          for (final i in p.info.id == 'mahjong' ? [1, 2] : List.generate(14, (i) => i))
+          for (final i in _availableModes)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, i),
               child: Text(_modeLabel(i)),
@@ -858,7 +870,7 @@ class _PlayScreenState extends State<PlayScreen>
                   child: Column(
                     children: [
                       if (networkGame) _matchHeader(),
-                      if (!networkGame && session.daily == null && const {'match3', 'mahjong'}.contains(p.info.id))
+                      if (!networkGame && session.daily == null && (p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: OutlinedButton.icon(
@@ -1714,7 +1726,7 @@ class _PlayScreenState extends State<PlayScreen>
               child: Text(t('again')),
             ),
           ),
-          if (p is MatchPuzzle && p.won && (p as MatchPuzzle).stage > 0 && (p as MatchPuzzle).stage < 10)
+          if (p.won && ((p is MatchPuzzle && (p as MatchPuzzle).stage > 0 && (p as MatchPuzzle).stage < 10) || (const {'brick_breaker', 'pinball'}.contains(p.info.id) && session.difficulty < 3)))
             FilledButton.tonalIcon(
               onPressed: busy ? null : () => _restart(finished: true, difficulty: session.difficulty + 1),
               icon: const Icon(Icons.arrow_forward_rounded),
