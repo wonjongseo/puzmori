@@ -1,5 +1,7 @@
 package com.wonjongseo.puzmori
 
+import android.content.Intent
+import android.net.Uri
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -36,6 +38,28 @@ class MainActivity : FlutterActivity() {
                     init.invoke(null, this)
                     result.success(cacheDir.absolutePath)
                 } catch (e: Throwable) { result.error("eos_sdk", "EOS SDK not installed or initialization failed", null) }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/support")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openEmail") {
+                    result.notImplemented()
+                } else {
+                    val raw = call.argument<String>("uri")
+                    try {
+                        val uri = raw?.let { Uri.parse(it) }
+                        if (uri?.scheme != "mailto") {
+                            result.success(false)
+                        } else {
+                            val intent = Intent(Intent.ACTION_SENDTO, uri)
+                            intent.putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("subject"))
+                            intent.putExtra(Intent.EXTRA_TEXT, call.argument<String>("body"))
+                            startActivity(intent)
+                            result.success(true)
+                        }
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
             }
         volumeControlStream = AudioManager.STREAM_MUSIC
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/feedback")
