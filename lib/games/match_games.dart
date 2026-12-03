@@ -442,14 +442,14 @@ class BlocksPuzzle extends Puzzle {
 }
 
 class SortPuzzle extends Puzzle {
-  SortPuzzle(GameInfo info, int seed) : super(info, seed, 4, 6) {
+  SortPuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, 4, difficulty == 0 ? 5 : difficulty >= 2 ? 8 : 6) {
     // Generate only from known-solvable states: reverse transfers preserve a legal inverse.
-    for (var c = 0; c < 4; c++) {
+    for (var c = 0; c < cols - 2; c++) {
       for (var r = 0; r < 4; r++) {
         b[r * cols + c] = c + 1;
       }
     }
-    for (var k = 0; k < 180; k++) {
+    for (var k = 0; k < (cols - 2) * 45; k++) {
       final candidates = <(int, int)>[];
       for (var from = 0; from < cols; from++) {
         final f = _stack(from);
@@ -470,10 +470,10 @@ class SortPuzzle extends Puzzle {
       _transfer(p.$1, p.$2, 1);
     }
     if (_solved() || solution() == null) {
-      // A deterministic, proven fallback: four full tubes, two empty;
+      // A deterministic, proven fallback: full tubes, two empty;
       // swap the top colors of two tubes by using an empty buffer.
       b = List.filled(size, 0);
-      for (var c = 0; c < 4; c++) {
+      for (var c = 0; c < cols - 2; c++) {
         for (var r = 0; r < rows; r++) {
           b[r * cols + c] = c + 1;
         }
@@ -572,7 +572,7 @@ class SortPuzzle extends Puzzle {
   );
   @override
   String get objective =>
-      '${List.generate(cols, _stack).where((a) => a.length == rows && a.every((v) => v == a.first)).length} / 4';
+      '${List.generate(cols, _stack).where((a) => a.length == rows && a.every((v) => v == a.first)).length} / ${cols - 2}';
   @override
   String label(int i) => b[i] == 0
       ? ''
