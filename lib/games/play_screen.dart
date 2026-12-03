@@ -763,8 +763,12 @@ class _PlayScreenState extends State<PlayScreen>
         children: [
           for (final i in _availableModes)
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, i),
-              child: Text(_modeLabel(i)),
+              onPressed: widget.practice || s.stageUnlocked(p.info.id, i) ? () => Navigator.pop(c, i) : null,
+              child: Row(children: [
+                Expanded(child: Text(_modeLabel(i))),
+                if (s.stageCleared(p.info.id, i)) const Icon(Icons.check_circle_outline_rounded)
+                else if (!widget.practice && !s.stageUnlocked(p.info.id, i)) const Icon(Icons.lock_outline_rounded),
+              ]),
             ),
         ],
       ),
