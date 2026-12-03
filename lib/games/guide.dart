@@ -362,8 +362,9 @@ Future<bool> showGameGuide(
   GameInfo info,
   int lang, {
   bool intro = false,
+  Future<void> Function()? onPractice,
 }) async {
-  return await showModalBottomSheet<bool>(
+  final result = await showModalBottomSheet<int>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -427,18 +428,28 @@ Future<bool> showGameGuide(
                   ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () => Navigator.pop(c, true),
+                  onPressed: () => Navigator.pop(c, 1),
                   icon: Icon(
                     intro ? Icons.play_arrow_rounded : Icons.check_rounded,
                   ),
                   label: Text(tr(intro ? 'startGame' : 'confirm', lang)),
                 ),
+                if (onPractice != null)
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.pop(c, 2),
+                    icon: const Icon(Icons.school_outlined),
+                    label: Text(tr('practiceMode', lang)),
+                  ),
               ],
             ),
           ),
         ),
-      ) ??
-      false;
+      );
+  if (result == 2) {
+    await onPractice?.call();
+    return false;
+  }
+  return result == 1;
 }
 
 class _GuideStep extends StatelessWidget {
