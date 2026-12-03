@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 
@@ -968,8 +969,26 @@ class _GardenHomeState extends State<GardenHome> {
       Text(label, style: const TextStyle(fontSize: 12, color: Colors.white60)),
     ],
   );
+  Future<bool> _setReminder(bool enabled) async {
+    try {
+      final ok = await const MethodChannel('puzmori/support')
+          .invokeMethod<bool>('setReminder', {
+            'enabled': enabled,
+            'title': 'Puzmori',
+            'body': t('reminderBody'),
+          }).timeout(const Duration(seconds: 45));
+      if (ok != true) return false;
+      s.reminderEnabled.value = enabled;
+      await s.setting('reminderEnabled', '$enabled');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _settings() async {
     final musicPreview = false.obs;
+    final reminderBusy = false.obs;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1053,6 +1072,21 @@ class _GardenHomeState extends State<GardenHome> {
                       unawaited(s.setting('soundInSilent', '$v'));
                     },
                   ),
+                SwitchListTile(
+                  title: Text(t('dailyReminder')),
+                  subtitle: Text(t('reminderNote')),
+                  value: s.reminderEnabled.value,
+                  onChanged: reminderBusy.value ? null : (v) async {
+                    reminderBusy.value = true;
+                    final ok = await _setReminder(v);
+                    reminderBusy.value = false;
+                    if (!ok && c.mounted) {
+                      ScaffoldMessenger.of(c).showSnackBar(
+                        SnackBar(content: Text(t('reminderDenied'))),
+                      );
+                    }
+                  },
+                ),
                 SwitchListTile(
                   title: Text(t('contrastBoard')),
                   subtitle: Text(t('contrastBoardNote')),
@@ -1165,6 +1199,14 @@ class _GardenHomeState extends State<GardenHome> {
                 TextButton.icon(
                   onPressed: () async {
                     if (await _confirm(t('confirmReset'))) {
+                      if (s.reminderEnabled.value && !await _setReminder(false)) {
+                        if (c.mounted) {
+                          ScaffoldMessenger.of(c).showSnackBar(
+                            SnackBar(content: Text(t('reminderDenied'))),
+                          );
+                        }
+                        return;
+                      }
                       await s.clearAll();
                       if (c.mounted) Navigator.pop(c);
                     }
