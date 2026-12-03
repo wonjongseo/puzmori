@@ -2,6 +2,7 @@ package com.wonjongseo.puzmori
 
 import android.content.Intent
 import android.net.Uri
+import com.google.android.play.core.review.ReviewManagerFactory
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -30,7 +31,35 @@ class MainActivity : FlutterActivity() {
         nearbyChannel = NearbyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/support")
             .setMethodCallHandler { call, result ->
-                if (call.method == "openPrivacy") {
+                if (call.method == "shareResult") {
+                    try {
+                        val text = call.argument<String>("text")
+                        if (text.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            startActivity(Intent.createChooser(intent, null))
+                            result.success(true)
+                        }
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                } else if (call.method == "requestReview") {
+                    try {
+                        val manager = ReviewManagerFactory.create(this)
+                        manager.requestReviewFlow().addOnCompleteListener { task ->
+                            if (task.isSuccessful && !isFinishing && !isDestroyed) {
+                                manager.launchReviewFlow(this, task.result)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        // Store review availability never blocks play.
+                    }
+                    result.success(null)
+                } else if (call.method == "openPrivacy") {
                     try {
                         val uri = Uri.parse(call.argument<String>("uri") ?: "")
                         if (uri.scheme == "https" && uri.host == "wonjongseo.github.io" &&
