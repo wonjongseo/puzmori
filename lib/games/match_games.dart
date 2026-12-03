@@ -1,20 +1,42 @@
 part of 'engine.dart';
 
 class MatchPuzzle extends Puzzle {
-  MatchPuzzle(GameInfo info, int seed) : super(info, seed, 8, 8) {
+  MatchPuzzle(GameInfo info, int seed, {this.difficulty = 1})
+    : super(info, seed, 8, 8) {
     _refresh();
   }
   // Transient render hint: matched cells in the most recent legal swap.
   final lastCleared = <int>{};
   bool get dice => info.id == 'dice_merge';
-  int get target => dice ? 900 : 1200;
+  final int difficulty;
+  bool get endless => !dice && difficulty == 3;
+  int get stage => !dice && difficulty >= 4 ? (difficulty - 3).clamp(1, 10).toInt() : 0;
+  int get moveLimit => dice ? 30 : difficulty == 0 ? 35 : difficulty == 2 ? 25 : 30;
+  int get target => dice ? 900 : stage > 0 ? 1000 + stage * 200 : difficulty == 0 ? 800 : difficulty == 2 ? 1800 : 1200;
+  int _color(int value) => dice ? value : value % 10;
+  bool _special(int value) => !dice && value >= 10;
+
   @override
-  String get objective => '$score / $target';
+  List<GameButton> get buttons => endless ? const [GameButton('■', -99)] : const [];
   @override
-  String get detail => '${math.max(0, 30 - moves)} ↔';
+  void action(int code) {
+    if (!ended && endless && code == -99 && moves > 0) {
+      if (score >= target) {
+        win();
+      } else {
+        status = 3;
+      }
+    }
+  }
+  @override
+  int tone(int i) => dice ? super.tone(i) : _color(b[i]);
+  @override
+  String get objective => endless ? '$score / ∞' : '$score / $target';
+  @override
+  String get detail => endless ? '∞' : '${math.max(0, moveLimit - moves)} ↔';
   @override
   String label(int i) =>
-      dice ? (b[i] == 0 ? '' : '${b[i]}') : colorSymbol(b[i]);
+      dice ? (b[i] == 0 ? '' : '${b[i]}') : '${_special(b[i]) ? '✦' : ''}${colorSymbol(_color(b[i]))}';
   Set<int> matches() {
     final out = <int>{};
     for (var i = 0; i < size; i++) {
@@ -22,10 +44,22 @@ class MatchPuzzle extends Puzzle {
       for (final d in [1, 2]) {
         final a = step(i, d);
         final c = a < 0 ? -1 : step(a, d);
-        if (c >= 0 && b[a] == b[i] && b[c] == b[i]) out.addAll([i, a, c]);
+        if (c >= 0 && _color(b[a]) == _color(b[i]) && _color(b[c]) == _color(b[i])) out.addAll([i, a, c]);
       }
     }
     return out;
+  }
+
+  int _lineLength(int i, int forward, int backward, int value) {
+    var length = 1;
+    for (final d in [forward, backward]) {
+      var at = step(i, d);
+      while (at >= 0 && _color(b[at]) == value) {
+        length++;
+        at = step(at, d);
+      }
+    }
+    return length;
   }
 
   void _swap(int a, int c) {
@@ -105,8 +139,44 @@ class MatchPuzzle extends Puzzle {
           );
         }
       } else {
-        for (final j in m) {
+        // Four or more connected matching tiles create a star at the
+        // swapped destination. Matching an existing star clears its row
+        // and column, including any stars reached by the blast.
+        int? created;
+        if (combo == 1) {
+          for (final at in [i, a]) {
+            if (!m.contains(at) || _special(b[at])) continue;
+            final value = _color(b[at]);
+            final horizontal = _lineLength(at, 1, 3, value);
+            final vertical = _lineLength(at, 0, 2, value);
+            if (horizontal >= 4 || vertical >= 4) {
+              created = at;
+              break;
+            }
+          }
+        }
+        final cleared = Set<int>.of(m);
+        final pending = m.where((j) => _special(b[j])).toList();
+        final exploded = <int>{};
+        while (pending.isNotEmpty) {
+          final at = pending.removeLast();
+          if (!exploded.add(at)) continue;
+          for (var j = 0; j < size; j++) {
+            if (j ~/ cols == at ~/ cols || j % cols == at % cols) {
+              if (cleared.add(j) && _special(b[j])) pending.add(j);
+            }
+          }
+        }
+        if (exploded.isNotEmpty) created = null;
+        final starColor = created == null ? 0 : _color(b[created]);
+        score += (cleared.length - m.length) * combo * 10;
+        lastCleared.addAll(cleared);
+        for (final j in cleared) {
           b[j] = 0;
+        }
+        if (created != null) {
+          b[created] = starColor + 10;
+          lastCleared.remove(created);
         }
       }
       for (var c = 0; c < cols; c++) {
@@ -125,9 +195,9 @@ class MatchPuzzle extends Puzzle {
       combo++;
       m = matches();
     }
-    if (score >= target) {
+    if (!endless && score >= target) {
       win();
-    } else if (moves >= 30) {
+    } else if (!endless && moves >= moveLimit) {
       lose();
     } else if (matches().isNotEmpty || legalSwap() == null) {
       _refresh();
