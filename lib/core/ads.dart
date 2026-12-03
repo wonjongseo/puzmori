@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:get/get.dart';
 
-class Ads extends GetxController {
+class Ads extends GetxController with WidgetsBindingObserver {
   static const production = bool.fromEnvironment(
     'ADMOB_PRODUCTION_ENABLED',
     defaultValue: kReleaseMode,
@@ -58,6 +60,63 @@ class Ads extends GetxController {
       rewardReady = false.obs,
       privacyRequired = false.obs;
   final overlay = false.obs;
+  // Enable only after both store product setup and sandbox verification.
+  static const purchaseEnabled = bool.fromEnvironment('IAP_ENABLED');
+  static const _purchaseChannel = MethodChannel('puzmori/purchase');
+  final adFree = false.obs;
+  final purchaseBusy = false.obs;
+  final purchasePrice = ''.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    if (!purchaseEnabled || !supported) return;
+    WidgetsBinding.instance.addObserver(this);
+    _purchaseChannel.setMethodCallHandler((call) async {
+      if (call.method == 'ownershipChanged' && call.arguments is bool) {
+        await _applyOwnership(call.arguments as bool);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && purchaseEnabled && supported) {
+      unawaited(purchaseOperation('status'));
+    }
+  }
+
+  Future<void> _applyOwnership(bool owned) async {
+    final changed = adFree.value != owned;
+    adFree.value = owned;
+    if (owned) {
+      allowed.value = false;
+      privacyRequired.value = false;
+      _disposeAds();
+    } else if (changed) {
+      await _initializeAds();
+    }
+  }
+
+  Future<String> purchaseOperation(String method) async {
+    if (!purchaseEnabled || !supported || purchaseBusy.value || overlay.value) {
+      return 'unavailable';
+    }
+    if (!const {'status', 'restore', 'buy'}.contains(method)) return 'unavailable';
+    purchaseBusy.value = true;
+    try {
+      final result = await _purchaseChannel.invokeMapMethod<String, dynamic>(method)
+          .timeout(Duration(seconds: method == 'buy' ? 180 : 25));
+      if (result == null) return 'unavailable';
+      if (result['owned'] is bool) await _applyOwnership(result['owned'] as bool);
+      purchasePrice.value = result['price'] is String ? result['price'] as String : '';
+      return result['status'] is String ? result['status'] as String : 'unavailable';
+    } catch (_) {
+      return 'unavailable';
+    } finally {
+      purchaseBusy.value = false;
+    }
+  }
   InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
   bool _initialized = false, _loadingI = false, _loadingR = false;
@@ -67,7 +126,12 @@ class Ads extends GetxController {
       RegExp(r'^ca-app-pub-\d+/\d+$').hasMatch(id) &&
       (testMode || !id.startsWith(_prefix));
   Future<void> initialize() async {
-    if (!supported ||
+    if (purchaseEnabled && supported) await purchaseOperation('status');
+    await _initializeAds();
+  }
+
+  Future<void> _initializeAds() async {
+    if (adFree.value || !supported ||
         !enabledForAds ||
         (!testMode && !production) ||
         ![bannerId, interstitialId, rewardedId].every(_valid)) {
@@ -96,6 +160,7 @@ class Ads extends GetxController {
 
   Future<void> _updateConsent() async {
     try {
+      if (adFree.value) return;
       privacyRequired.value =
           await ConsentInformation.instance
               .getPrivacyOptionsRequirementStatus() ==
@@ -109,6 +174,7 @@ class Ads extends GetxController {
         await MobileAds.instance.initialize();
         _initialized = true;
       }
+      if (adFree.value) return;
       allowed.value = true;
       _load();
     } catch (_) {
@@ -118,7 +184,7 @@ class Ads extends GetxController {
   }
 
   Future<void> privacy() async {
-    if (!supported) return;
+    if (!supported || adFree.value) return;
     final c = Completer<void>();
     allowed.value = false;
     _disposeAds();
@@ -265,6 +331,10 @@ class Ads extends GetxController {
 
   @override
   void onClose() {
+    if (purchaseEnabled && supported) {
+      WidgetsBinding.instance.removeObserver(this);
+      _purchaseChannel.setMethodCallHandler(null);
+    }
     _disposeAds();
     super.onClose();
   }
