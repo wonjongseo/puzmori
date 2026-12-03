@@ -28,6 +28,10 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'dailyReminder': ["Daily reminder","일일 알림","毎日のリマインダー","每日提醒","Recordatorio diario"],
+  'reminderNote': ["Local reminder around 19:00. System scheduling may delay delivery.","현지 시간 오후 7시 전후에 알림을 보내요. 시스템에 따라 늦어질 수 있어요.","現地時刻19時頃に通知。OSにより遅れる場合があります。","当地时间19点左右提醒，系统可能延迟送达。","Aviso local hacia las 19:00; el sistema puede retrasarlo."],
+  'reminderBody': ["Today's puzzles are waiting in your garden.","오늘의 퍼즐이 정원에서 기다리고 있어요.","今日のパズルが庭で待っています。","今天的益智挑战正在花园等你。","Los puzles de hoy te esperan en el jardín."],
+  'reminderDenied': ["Notifications could not be enabled. Check system permissions.","알림을 켤 수 없어요. 시스템 알림 권한을 확인해주세요.","通知を有効にできません。OSの通知権限を確認してください。","无法开启通知，请检查系统权限。","No se pudieron activar las notificaciones. Revisa los permisos."],
   'practiceMode': ["Practice first","먼저 연습하기","まず練習する","先练习","Practicar primero"],
   'practiceNote': ["Practice · no ads, XP or saved progress","연습 모드 · 광고·XP·진행 저장 없음","練習モード・広告、XP、進行保存なし","练习模式 · 无广告、经验或进度保存","Práctica · sin anuncios, XP ni guardado"],
   'piece': ["Piece","조각","ピース","拼块","Pieza"],
