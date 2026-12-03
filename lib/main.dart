@@ -986,6 +986,15 @@ class _GardenHomeState extends State<GardenHome> {
     }
   }
 
+  Future<void> _purchase(String operation, BuildContext context) async {
+    final result = await ads.purchaseOperation(operation);
+    if (!context.mounted || result == 'cancelled') return;
+    final message = ads.adFree.value ? 'purchaseOwned'
+        : result == 'pending' ? 'purchasePending'
+        : result == 'ready' ? 'noPurchase' : 'purchaseUnavailable';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(message))));
+  }
+
   Future<void> _settings() async {
     final musicPreview = false.obs;
     final reminderBusy = false.obs;
@@ -1019,6 +1028,26 @@ class _GardenHomeState extends State<GardenHome> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (Ads.purchaseEnabled && ads.supported)
+                  Card(child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(t('removeAds'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(t('removeAdsNote')),
+                      if (ads.adFree.value)
+                        ListTile(leading: const Icon(Icons.verified_outlined), title: Text(t('purchaseOwned')))
+                      else if (ads.purchasePrice.value.isNotEmpty)
+                        FilledButton(
+                          onPressed: ads.purchaseBusy.value ? null : () => _purchase('buy', c),
+                          child: Text('${t('removeAds')} · ${ads.purchasePrice.value}'),
+                        ),
+                      OutlinedButton(
+                        onPressed: ads.purchaseBusy.value ? null : () => _purchase('restore', c),
+                        child: Text(t('restorePurchases')),
+                      ),
+                      if (ads.purchaseBusy.value) const LinearProgressIndicator(),
+                    ]),
+                  )),
                 Text(t('language')),
                 Wrap(
                   spacing: 8,
