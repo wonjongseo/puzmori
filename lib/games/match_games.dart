@@ -36,7 +36,7 @@ class MatchPuzzle extends Puzzle {
   String get detail => endless ? '∞' : '${math.max(0, moveLimit - moves)} ↔';
   @override
   String label(int i) =>
-      dice ? (b[i] == 0 ? '' : '${b[i]}') : '${_special(b[i]) ? '✦' : ''}${colorSymbol(_color(b[i]))}';
+      dice ? (b[i] == 0 ? '' : '${b[i]}') : '${b[i] >= 20 ? '✹' : _special(b[i]) ? '✦' : ''}${colorSymbol(_color(b[i]))}';
   Set<int> matches() {
     final out = <int>{};
     for (var i = 0; i < size; i++) {
@@ -70,9 +70,9 @@ class MatchPuzzle extends Puzzle {
 
   (int, int)? legalSwap() {
     for (var i = 0; i < size; i++) {
-      for (final j in neighbors(i).where((j) => j > i && b[j] != b[i])) {
+      for (final j in neighbors(i).where((j) => j > i && (b[j] != b[i] || _special(b[i]) && _special(b[j])))) {
         _swap(i, j);
-        final ok = matches().isNotEmpty;
+        final ok = (_special(b[i]) && _special(b[j])) || matches().isNotEmpty;
         _swap(i, j);
         if (ok) return (i, j);
       }
@@ -101,10 +101,12 @@ class MatchPuzzle extends Puzzle {
     }
     final a = selected;
     selected = -1;
-    if (b[a] == b[i]) return;
+    final combination = _special(b[a]) && _special(b[i]);
+    if (b[a] == b[i] && !combination) return;
     remember();
     _swap(a, i);
     var m = matches();
+    if (combination) m.addAll([a, i]);
     if (m.isEmpty) {
       _swap(a, i);
       _history.removeLast();
@@ -143,7 +145,8 @@ class MatchPuzzle extends Puzzle {
         // swapped destination. Matching an existing star clears its row
         // and column, including any stars reached by the blast.
         int? created;
-        if (combo == 1) {
+        var createdType = 10;
+        if (combo == 1 && !combination) {
           for (final at in [i, a]) {
             if (!m.contains(at) || _special(b[at])) continue;
             final value = _color(b[at]);
@@ -151,6 +154,7 @@ class MatchPuzzle extends Puzzle {
             final vertical = _lineLength(at, 0, 2, value);
             if (horizontal >= 4 || vertical >= 4) {
               created = at;
+              createdType = horizontal >= 5 || vertical >= 5 ? 20 : 10;
               break;
             }
           }
@@ -162,7 +166,10 @@ class MatchPuzzle extends Puzzle {
           final at = pending.removeLast();
           if (!exploded.add(at)) continue;
           for (var j = 0; j < size; j++) {
-            if (j ~/ cols == at ~/ cols || j % cols == at % cols) {
+            final rowDistance = (j ~/ cols - at ~/ cols).abs();
+            final colDistance = (j % cols - at % cols).abs();
+            final blast = b[at] >= 20 ? rowDistance <= 1 && colDistance <= 1 : rowDistance == 0 || colDistance == 0;
+            if (blast) {
               if (cleared.add(j) && _special(b[j])) pending.add(j);
             }
           }
@@ -175,7 +182,7 @@ class MatchPuzzle extends Puzzle {
           b[j] = 0;
         }
         if (created != null) {
-          b[created] = starColor + 10;
+          b[created] = starColor + createdType;
           lastCleared.remove(created);
         }
       }
