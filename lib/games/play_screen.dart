@@ -204,7 +204,7 @@ class _PlayScreenState extends State<PlayScreen>
     if (paused) watch.stop();
     timer = Timer.periodic(
       Duration(
-        milliseconds: p.info.id == 'fruit_merge'
+        milliseconds: const {'fruit_merge', 'brick_breaker', 'pinball'}.contains(p.info.id)
             ? 16
             : p.info.id == 'snake'
             ? 240
@@ -336,6 +336,14 @@ class _PlayScreenState extends State<PlayScreen>
     if (!_canInteract) return;
     if (first) _laneSoundPlayed = false;
     final column = (point.dx ~/ cell).clamp(0, p.cols - 1).toInt();
+    final game = p;
+    if (game is LivePuzzle && game.paddleGame) {
+      final target = (point.dx / cell).clamp(.5, game.cols - .5).toDouble();
+      if ((game.paddleX - target).abs() < .02) return;
+      _interact(() => game.steerPaddle(target), cue: GameCue.swipe, feedback: !_laneSoundPlayed, save: false);
+      _laneSoundPlayed = true;
+      return;
+    }
     if (p.meta[0] == column) return;
     // Real-time controls follow the finger. Only the first step plays a cue;
     // do not enqueue a SQLite write for every pixel/column crossed.
@@ -1512,7 +1520,30 @@ class _PlayScreenState extends State<PlayScreen>
     ],
   );
 
+  Widget _paddleBoard(LivePuzzle game) => LayoutBuilder(
+    builder: (context, c) {
+      final cell = c.maxWidth / game.cols;
+      return _swipeGrid(cell, SizedBox(
+        width: c.maxWidth,
+        height: cell * game.rows,
+        child: Semantics(
+          label: '${t('score')} ${game.score} · ♥ ${game.lives}',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (event) => _interact(() => game.steerPaddle(event.localPosition.dx / cell)),
+            child: RepaintBoundary(child: CustomPaint(
+              painter: _PaddlePainter(game, Theme.of(context).colorScheme),
+              size: Size(c.maxWidth, cell * game.rows),
+            )),
+          ),
+        ),
+      ));
+    },
+  );
+
   Widget _board() {
+    final game = p;
+    if (game is LivePuzzle && game.paddleGame) return _paddleBoard(game);
     if (p is TangramPuzzle) return _tangramBoard(p as TangramPuzzle);
     if (p is FruitPuzzle) return _fruitBoard(p as FruitPuzzle);
     if (p.isHex) return _hexBoard();
@@ -1815,6 +1846,53 @@ Path _polygonPath(List<(int, int)> points, double unit, Offset origin) {
     }
   }
   return path..close();
+}
+
+class _PaddlePainter extends CustomPainter {
+  const _PaddlePainter(this.game, this.colors);
+  final LivePuzzle game;
+  final ColorScheme colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / game.cols;
+    final paint = Paint()..isAntiAlias = true;
+    final field = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14));
+    canvas.drawRRect(field, paint..color = const Color(0xff142b32));
+    canvas.save();
+    canvas.clipRRect(field);
+    for (var i = 0; i < game.size; i++) {
+      final type = game.aux[i];
+      if (type == 0) continue;
+      final center = Offset((i % game.cols + .5) * cell, (i ~/ game.cols + .5) * cell);
+      final color = gardenColors[(type + i ~/ game.cols) % gardenColors.length];
+      if (game.info.id == 'pinball') {
+        canvas.drawCircle(center, cell * .43, paint..color = color);
+        canvas.drawCircle(center, cell * .29, paint..color = const Color(0xff27383b));
+        canvas.drawCircle(center, cell * .14, paint..color = color);
+      } else {
+        final rect = Rect.fromCenter(center: center, width: cell * .91, height: cell * .85);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(cell * .14)), paint..color = color);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(cell * .09), Radius.circular(cell * .1)),
+          paint..color = Colors.white.withValues(alpha: .22));
+        if (type >= 2) {
+          final label = type == 2 ? 'Ⅱ' : type == 3 ? '↔' : '♥';
+          final text = TextPainter(text: TextSpan(text: label, style: TextStyle(fontSize: cell * .42, color: const Color(0xff183029), fontWeight: FontWeight.w900)), textDirection: TextDirection.ltr)..layout();
+          text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
+        }
+      }
+    }
+    final y = (game.rows - 1) * cell;
+    final half = (game.paddleHalfWidth + .5) * cell;
+    final paddle = Rect.fromLTRB(game.paddleX * cell - half, y, game.paddleX * cell + half, y + cell * .36);
+    canvas.drawRRect(RRect.fromRectAndRadius(paddle, Radius.circular(cell * .18)), paint..color = colors.primary);
+    final ball = Offset(game.ballX * cell, game.ballY * cell);
+    canvas.drawCircle(ball, cell * .23, paint..color = colors.primary.withValues(alpha: .20));
+    canvas.drawCircle(ball, cell * .16, paint..color = Colors.white);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PaddlePainter oldDelegate) => true;
 }
 
 class _TangramPreview extends CustomPainter {
