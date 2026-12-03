@@ -1,7 +1,7 @@
 # Puzmori — 제품 및 개발 사양서
 
 - 문서 버전: 1.3.2-dev
-- 갱신일: 2026-12-02
+- 갱신일: 2026-12-03
 - 저장소: https://github.com/wonjongseo/puzmori
 - 대상: iOS / Android
 - 제품명: Puzmori (퍼즈모리 / パズモリ)
@@ -43,7 +43,7 @@
 | 렌더링 | Flutter 위젯/CustomPainter, 16ms 과일 충돌 시뮬레이션 및 타이머 기반 아케이드. 현 구현에서 Flame/Forge2D 미사용; 별도 엔진은 성능 측정 후 필요 시 추가 |
 | 저장 | SQLite (sqflite), 스키마 v1, 진행·설정·결과·일일 보상 |
 | 광고 | google_mobile_ads 6.0.0, UMP 동의, 테스트/운영 분리 |
-| 플랫폼 | Android 최소 SDK 23 이상 (Flutter 요구 중 높은 값), iOS 프로젝트 13.0; 네이티브 빌드 시 상향 필요 여부 검증 |
+| 플랫폼 | Android 최소 SDK 24 (Flutter 3.50 기준), iOS 최소 15.0; 출시 빌드 재검증 필요 |
 | 식별자 | com.wonjongseo.puzmori (초기 설정 후보, 스토어 등록 전 사용자 확인 필요) |
 
 ## 4. 확정 게임 50종
@@ -280,3 +280,11 @@ SPEC.md / RELEASE.md / AGENTS.md
 - 기존 Nearby(Bluetooth 및 근거리 연결), 동일 Wi-Fi(LAN), 동일 기기 대전 및 파티 모드는 유지한다. 유료 서버·유료 대체 경로는 도입하지 않는다.
 - 향후 SDK 추가 용량, 플랫폼별 배포 크기, 무료 정책 및 수요를 검토한 뒤 온라인 대전 또는 EOS 재도입을 고려할 수 있다. 현재는 재도입 계획 확정 없음. 과거 구현은 Git 이력에 보존된다.
 - 변경 후 Flutter 분석·테스트·빌드 및 실제 용량 비교는 미실행 상태다.
+
+
+## 2026-12-03 — 정식 출시 준비
+- 설정에 5개 언어 개인정보 처리방침 화면, 전체 본문 오프라인 열람, 공개 웹 링크 및 복사 대안 추가. Google 광고·UMP, Nearby 및 LAN, 기기 저장·초기화, 선택적 고객 지원 메일 데이터 설명. 실제 처리방침 및 지원 메일 보관·대상 연령 정책은 개발자 확인 후 게시.
+- 기존 무료 개발자 사이트 wonjongseo.github.io에 별도 작업 브랜치 feat/puzmori-release-site 생성: Puzmori 소개/정책/지원 및 도메인 루트 app-ads.txt. 앱 저장소에도 원본 보존. 공개 게시와 AdMob 확인은 아직 미완료.
+- 5개 언어 스토어 설명/키워드/출시 노트 및 심사·데이터 공개 체크리스트 추가(STORE_LISTING.md, RELEASE_COMPLIANCE.md). iOS AdMob SKAdNetwork 50개 ID 등록.
+- 기존 CI에서 Android Gradle 최소 버전 불일치, iOS 자동 SwiftPM 마이그레이션 파싱 오류, 포맷 검사 실패를 발견. Flutter 3.50 최소 Gradle 9.3.1/AGP 9.1.1/Kotlin 2.4.10 설정, 기존 플러그인 호환 DSL 유지, iOS 15.0 상향 및 Flutter 자동 SwiftPM 마이그레이션 비활성화(Nearby 수동 Swift Package 유지), CI 분석/테스트 및 릴리스 빌드 추가. 최신 변경 후 빌드 성공은 확인되지 않음.
+- 출시 전 필수: CI 및 실제 빌드 통과, 포맷 정리, 앱 개인정보/SDK 매니페스트 검토, Pages URL 200 확인, 광고 심사·UMP·스토어 계정·서명·메타데이터 승인, 실제 앱 스크린샷 및 실기기 QA. 무운영비 원칙 유지.
