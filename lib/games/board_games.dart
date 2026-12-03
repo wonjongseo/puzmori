@@ -421,7 +421,34 @@ class ChessPuzzle extends Puzzle {
       (2, 18, 8, 3), (2, 18, 37, 3), (2, 18, 63, 3),
       (3, 19, 8, 3), (3, 19, 37, 3), (3, 19, 63, 3),
     ];
-    final position = positions[random(positions.length)];
+    const advanced = [
+      (7, 23, 38, 30, 4),
+      (7, 23, 46, 24, 4),
+      (56, 58, 51, 39, 4),
+      (0, 16, 41, 22, 4),
+      (7, 5, 8, 53, 4),
+      (56, 58, 54, 17, 4),
+      (7, 5, 13, 53, 4),
+      (0, 2, 11, 38, 4),
+      (56, 58, 52, 60, 4),
+      (7, 23, 38, 39, 4),
+      (0, 16, 25, 13, 4),
+      (56, 40, 9, 5, 4),
+      (56, 40, 41, 33, 5),
+      (40, 56, 33, 44, 5),
+      (3, 13, 10, 5, 5),
+      (63, 53, 60, 62, 5),
+      (0, 10, 5, 3, 5),
+      (0, 10, 9, 11, 5),
+      (8, 2, 56, 24, 5),
+      (7, 23, 38, 30, 5),
+      (0, 17, 9, 4, 5),
+      (63, 47, 14, 36, 5),
+      (16, 33, 9, 11, 5),
+    ];
+    final variant = random(positions.length + advanced.length);
+    final position = positions[variant % positions.length];
+    final tactical = variant >= positions.length ? advanced[variant - positions.length] : null;
     final transform = random(8);
     int square(int i) {
       var r = i ~/ 8, c = i % 8;
@@ -430,15 +457,24 @@ class ChessPuzzle extends Puzzle {
       if ((transform & 4) != 0) return c * 8 + r;
       return r * 8 + c;
     }
-    b[square(position.$1)] = -1;
-    b[square(position.$2)] = 1;
-    b[square(position.$3)] = position.$4;
+    if (tactical != null) {
+      b[square(tactical.$1)] = -1;
+      b[square(tactical.$2)] = 1;
+      b[square(tactical.$3)] = 3;
+      b[square(tactical.$4)] = tactical.$5;
+    } else {
+      b[square(position.$1)] = -1;
+      b[square(position.$2)] = 1;
+      b[square(position.$3)] = position.$4;
+    }
   }
   @override
   String label(int i) => switch (b[i]) {
     1 => '♔',
     2 => '♕',
     3 => '♖',
+    4 => '♗',
+    5 => '♘',
     -1 => '♚',
     _ => '',
   };
@@ -463,11 +499,24 @@ class ChessPuzzle extends Puzzle {
     return true;
   }
 
+  bool _legalPiece(int from, int to, List<int> a) {
+    final v = a[from];
+    if (from == to || v <= 0) return false;
+    final dr = (from ~/ 8 - to ~/ 8).abs();
+    final dc = (from % 8 - to % 8).abs();
+    return switch (v) {
+      1 => _adjacent(from, to),
+      4 => dr > 0 && dr == dc && _line(from, to, a),
+      5 => dr * dc == 2,
+      _ => _line(from, to, a, rook: v == 3),
+    };
+  }
+
   bool _attacked(int i, List<int> a) {
-    final k = a.indexOf(1), q = a.indexOf(2), r = a.indexOf(3);
-    return (k >= 0 && _adjacent(k, i)) ||
-        (q >= 0 && _line(q, i, a)) ||
-        (r >= 0 && _line(r, i, a, rook: true));
+    for (var from = 0; from < size; from++) {
+      if (a[from] > 0 && _legalPiece(from, i, a)) return true;
+    }
+    return false;
   }
 
   bool _mate(List<int> a) {
@@ -498,7 +547,7 @@ class ChessPuzzle extends Puzzle {
         if (b[to] != 0) continue;
         final legal = v == 1
             ? _adjacent(from, to) && !_adjacent(to, b.indexOf(-1))
-            : _line(from, to, b, rook: v == 3);
+            : _legalPiece(from, to, b);
         if (!legal) continue;
         final next = List<int>.of(b);
         next[from] = 0;
@@ -529,7 +578,7 @@ class ChessPuzzle extends Puzzle {
     final v = b[selected];
     final ok = v == 1
         ? _adjacent(selected, i) && !_adjacent(i, b.indexOf(-1))
-        : _line(selected, i, b, rook: v == 3);
+        : _legalPiece(selected, i, b);
     if (!ok) return;
     remember();
     b[i] = v;
