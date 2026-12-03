@@ -28,6 +28,11 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'oneLayer': ["Classic · 1 layer","기본 · 1층","基本・1層","经典 · 单层","Clásico · 1 capa"],
+  'twoLayers': ["Stacked · 2 layers","쌓기 · 2층","重ね・2層","叠放 · 双层","Apilado · 2 capas"],
+  'friendsCollection': ["Garden friends","정원 친구 도감","庭の仲間図鑑","花园伙伴图鉴","Colección de amigos"],
+  'friendUnlocked': ["Unlocked","해금 완료","解放済み","已解锁","Desbloqueado"],
+  'friendLocked': ["Locked","미해금","未解放","未解锁","Bloqueado"],
   'endlessMode': ["Endless","무한 모드","エンドレス","无限模式","Sin fin"],
   'stageMode': ["Stage","스테이지","ステージ","关卡","Nivel"],
   'finishRun': ["Finish game","게임 종료","ゲーム終了","结束游戏","Terminar partida"],
