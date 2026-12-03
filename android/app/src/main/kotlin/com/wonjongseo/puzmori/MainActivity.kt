@@ -28,17 +28,6 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         lanChannel = LanChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         nearbyChannel = NearbyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/eos_setup")
-            .setMethodCallHandler { call, result ->
-                if (call.method != "prepare") { result.notImplemented() }
-                else try {
-                    System.loadLibrary("EOSSDK")
-                    val sdk = Class.forName("com.epicgames.mobile.eossdk.EOSSDK")
-                    val init = sdk.methods.first { it.name == "init" && it.parameterCount == 1 && it.parameterTypes[0].isAssignableFrom(javaClass) }
-                    init.invoke(null, this)
-                    result.success(cacheDir.absolutePath)
-                } catch (e: Throwable) { result.error("eos_sdk", "EOS SDK not installed or initialization failed", null) }
-            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "puzmori/support")
             .setMethodCallHandler { call, result ->
                 if (call.method != "openEmail") {
