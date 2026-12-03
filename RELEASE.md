@@ -125,3 +125,11 @@ flutter build ipa --release --dart-define=ADMOB_TEST_MODE=true
 - 알림은 사용자가 활성화할 때 권한을 요청하며 19시 현지 시간 기준 로컬 예약(정확한 시각 보장 없음), 스토어 공유와 평가 기능은 OS/스토어 서비스를 사용한다. 알림 언어는 활성화 시 설정 언어를 사용한다. 실제 SDK·스토어 개인정보 공개와 정책 페이지 검토 필요.
 - 광고 제거 상품은 미구현 상태다. 상품 등록·가격·구매/복원·환불 및 영수증 검증·광고 entitlement 연동이 완료되기 전 구매 버튼을 노출하지 않는다.
 - 최신 자동 테스트 및 Android/iOS 실제 빌드 결과는 미확인. 실기기만 남았다고 판단하지 않는다.
+
+
+## 1.5.0-dev — 광고 제거 및 최신 검증
+- Play Console / App Store Connect에서 비소모성 상품 `puzmori_remove_ads` 생성, 가격·판매 지역·심사 정보 등록. 광고 제거는 일회성 구매이며 별도 구독이 아니다. Android 공개 라이선스 키를 로컬 ~/.gradle/gradle.properties에 `puzmoriBillingKey=...`로 입력(서비스 계정이나 비밀키 금지). iOS StoreKit 2 검증 사용.
+- 테스트/출시 빌드에서 명시적으로 `--dart-define=IAP_ENABLED=true` 지정. 기본값 false로 상품 준비 전에 결제 화면 노출을 차단한다. 실제 상품 가격 조회/구매/취소/보류/복원/중복 구매/환불/계정 변경/오프라인 상태, 광고 제거 및 무료 힌트 검증 필요. 서버를 두지 않아 Android 서명 검증과 캐시의 부정 사용 및 오프라인 환불 확인에 한계가 있다.
+- 구매 활성화 전에 개인정보 정책과 스토어 등록 자료의 구매 항목을 갱신·검토한다. 기존 광고 ID 및 UMP 정책 유지.
+- iOS SDK 업그레이드 시 프로젝트 루트에서 flutter pub get 및 flutter precache --ios 후 `(cd ios && pod update google_mobile_ads Google-Mobile-Ads-SDK GoogleUserMessagingPlatform --repo-update)`. 업데이트된 ios/Podfile.lock 및 pubspec.lock을 실제 도구 결과로 커밋한다. CI 동일 단계 반영. CocoaPods 잠금 파일을 수동으로 조작하지 않는다.
+- 1.5.0-dev 매치 특수 조합/순차 해금/SQLite 재오픈, 모든 새 모드/기존 저장, 연속 물리 및 드래그, UI 접근성, 음악/햅틱, 연습 모드, 구매 연동을 검증한다. 최신 전체 자동 테스트 및 양 플랫폼 빌드 성공 확인 전 출시 금지.
