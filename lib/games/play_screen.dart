@@ -741,7 +741,9 @@ class _PlayScreenState extends State<PlayScreen>
     _save();
   }
 
+  bool get _logicDifficulty => const {'memory', 'pipe', 'sliding', 'maze', 'rotating_maze', 'lights'}.contains(p.info.id);
   List<int> get _availableModes {
+    if (_logicDifficulty) return [0, 1, 2];
     if (p.info.id == 'mahjong') return [1, 2, 3];
     if (p is SolitairePuzzle) return [0, 1];
     if (p is SortPuzzle) return [0, 1, 2];
@@ -750,6 +752,7 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   String _modeLabel(int difficulty) {
+    if (_logicDifficulty) return t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()]);
     if (p.info.id == 'mahjong') return t(difficulty >= 3 ? 'threeLayers' : difficulty >= 2 ? 'twoLayers' : 'oneLayer');
     if (p is SolitairePuzzle) return t(difficulty == 0 ? 'relaxedMode' : 'normal');
     if (p is SortPuzzle) return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0 ? 3 : difficulty >= 2 ? 6 : 4}';
@@ -924,7 +927,7 @@ class _PlayScreenState extends State<PlayScreen>
                             ),
                           ),
                         ),
-                      if (!networkGame && session.daily == null && (p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
+                      if (!networkGame && session.daily == null && (_logicDifficulty || p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: OutlinedButton.icon(
@@ -1662,7 +1665,7 @@ class _PlayScreenState extends State<PlayScreen>
         : const EdgeInsets.all(1.6);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final match = p is MatchPuzzle;
-    final visualSymbol = symbols.indexOf(label.replaceAll(RegExp('[²³✦]'), ''));
+    final visualSymbol = symbols.indexOf(label.replaceAll(RegExp('[²³✦✹]'), ''));
     final cute =
         (p.info.id == 'match3' ||
             p.info.id == 'memory' ||
@@ -1674,7 +1677,7 @@ class _PlayScreenState extends State<PlayScreen>
     final baseChild = cute
         ? Stack(alignment: Alignment.center, children: [
             GardenArt(kind: visualSymbol - 1, size: cell * .86),
-            if (tileHeight > 1 || label.startsWith('✦')) Positioned(top: 0, right: 0, child: Text(tileHeight > 1 ? '$tileHeight' : '✦', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white))),
+            if (tileHeight > 1 || (label.startsWith('✦') || label.startsWith('✹'))) Positioned(top: 0, right: 0, child: Text(tileHeight > 1 ? '$tileHeight' : label.substring(0, 1), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white))),
           ])
         : Text(
             label,
