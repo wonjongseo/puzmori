@@ -768,7 +768,24 @@ class PairPuzzle extends Puzzle {
           b[(r + 1) * cols - 1 - c] = v;
         }
       }
-      if (layered) {
+      if (difficulty >= 3) {
+        aux = List.filled(size, 0);
+        path = List.filled(size, 0);
+        // A centered three-tier pyramid: four rows x six tiles, then
+        // four rows x two tiles. Every tier has mirrored removable pairs.
+        for (var r = 1; r < rows - 1; r++) {
+          for (var c = 0; c < cols ~/ 2; c++) {
+            final a = r * cols + c, z = (r + 1) * cols - 1 - c;
+            final value = 1 + random(8);
+            aux[a] = b[a]; aux[z] = b[z];
+            b[a] = value; b[z] = value;
+          }
+          final a = r * cols + 2, z = a + 1;
+          final value = 1 + random(8);
+          path[a] = b[a]; path[z] = b[z];
+          b[a] = value; b[z] = value;
+        }
+      } else if (layered) {
         aux = List<int>.of(b);
         for (var r = 0; r < rows; r++) {
           for (var c = 0; c < cols ~/ 2; c++) {
@@ -789,10 +806,11 @@ class PairPuzzle extends Puzzle {
   final int difficulty;
   bool get mahjong => info.id == 'mahjong';
   bool get layered => mahjong && difficulty >= 2;
-  bool stacked(int i) => layered && aux.length == size && aux[i] > 0;
+  int height(int i) => b[i] == 0 ? 0 : 1 + (layered && aux.length == size && aux[i] > 0 ? 1 : 0) + (layered && path.length == size && path[i] > 0 ? 1 : 0);
+  bool stacked(int i) => height(i) > 1;
   bool _neighborBlocked(int from, int neighbor) {
     if (!valid(neighbor) || b[neighbor] == 0) return false;
-    return !stacked(from) || stacked(neighbor);
+    return height(neighbor) >= height(from);
   }
   bool _free(int i) =>
       b[i] > 0 &&
@@ -807,9 +825,9 @@ class PairPuzzle extends Puzzle {
       _free(c) &&
       (mahjong ? b[a] == b[c] : neighbors(a).contains(c) && b[a] + b[c] == 10);
   @override
-  String label(int i) => mahjong ? '${stacked(i) ? '²' : ''}${colorSymbol(b[i])}' : super.label(i);
+  String label(int i) => mahjong ? '${height(i) == 3 ? '³' : stacked(i) ? '²' : ''}${colorSymbol(b[i])}' : super.label(i);
   @override
-  String get objective => '${score ~/ 10} / ${layered ? size : size ~/ 2}';
+  String get objective => '${score ~/ 10} / ${mahjong && difficulty >= 3 ? 34 : layered ? size : size ~/ 2}';
   @override
   void tap(int i) {
     if (ended || !_free(i)) return;
@@ -819,7 +837,10 @@ class PairPuzzle extends Puzzle {
     }
     remember();
     for (final at in [selected, i]) {
-      if (stacked(at)) {
+      if (layered && path.length == size && path[at] > 0) {
+        b[at] = path[at];
+        path[at] = 0;
+      } else if (stacked(at)) {
         b[at] = aux[at];
         aux[at] = 0;
       } else {
