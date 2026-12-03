@@ -88,6 +88,15 @@ class PlayerStore extends GetxController {
   final recent = <String>[].obs;
   final attendance = <String, int>{}.obs;
   final weeklyClaims = <String>{}.obs;
+  final completedStages = <String>{}.obs;
+
+  static int stageCount(String id) => id == 'match3' ? 10 : const {'brick_breaker', 'pinball'}.contains(id) ? 3 : 0;
+  static int stageNumber(String id, int difficulty) => id == 'match3' ? (difficulty >= 4 ? difficulty - 3 : 0) : stageCount(id) > 0 ? difficulty : 0;
+  bool stageUnlocked(String id, int difficulty) {
+    final stage = stageNumber(id, difficulty);
+    return stage <= 1 || completedStages.contains('$id:${stage - 1}');
+  }
+  bool stageCleared(String id, int difficulty) => completedStages.contains('$id:${stageNumber(id, difficulty)}');
   final roundsByDay = <String, int>{}.obs;
   final winsByDay = <String, int>{}.obs;
   bool _claiming = false;
@@ -167,6 +176,11 @@ class PlayerStore extends GetxController {
           if (reward == 25 || reward == 100) {
             attendance[parts[1]] = reward!;
             xp.value += reward;
+          }
+        } else if (parts.length == 3 && parts.first == 'stage') {
+          final n = int.tryParse(parts[2]);
+          if (n != null && n >= 1 && n <= stageCount(parts[1])) {
+            completedStages.add('${parts[1]}:$n');
           }
         } else if (parts.length == 2 && parts.first == 'weekly') {
           if (weeklyClaims.add(parts[1])) xp.value += 150;
@@ -275,8 +289,9 @@ class PlayerStore extends GetxController {
 
   Session start(GameInfo info, {String? daily, int difficulty = 1}) {
     final now = DateTime.now().microsecondsSinceEpoch;
+    final stage = stageNumber(info.id, difficulty);
     final seed = daily == null
-        ? now & 0x7fffffff
+        ? (stage > 0 ? 4099 * (games.indexOf(info) + 1) + 7919 * stage : now & 0x7fffffff)
         : (daySeed(daily) * 53 + games.indexOf(info) * 117) & 0x7fffffff;
     return Session(
       runId: '$now-${_runCounter++}',
@@ -333,6 +348,9 @@ class PlayerStore extends GetxController {
     if (!s.puzzle.ended || !_completed.add(s.runId)) return 0;
     var daily = s.daily != null && s.puzzle.won && !challenges.contains(s.key);
     var earned = (s.puzzle.won ? 50 : 10) + (daily ? 100 : 0);
+    final stage = stageNumber(s.puzzle.info.id, s.difficulty);
+    final stageKey = s.daily == null && s.puzzle.won && stage >= 1 && stage <= stageCount(s.puzzle.info.id)
+        ? '${s.puzzle.info.id}:$stage' : null;
     final data = <String, Object?>{
       'run': s.runId,
       'game': s.puzzle.info.id,
@@ -364,6 +382,9 @@ class PlayerStore extends GetxController {
             data['xp'] = earned;
           }
           await tx.insert('results', data);
+          if (stageKey != null) {
+            await tx.insert('daily', {'k': 'stage:$stageKey'}, conflictAlgorithm: ConflictAlgorithm.ignore);
+          }
           if (daily) {
             await tx.insert('daily', {
               'k': s.key,
@@ -379,6 +400,7 @@ class PlayerStore extends GetxController {
     }
     progress.remove(s.key);
     if (daily) challenges.add(s.key);
+    if (stageKey != null) completedStages.add(stageKey);
     _addStats(data);
     return earned;
   }
@@ -417,6 +439,7 @@ class PlayerStore extends GetxController {
     challenges.clear();
     attendance.clear();
     weeklyClaims.clear();
+    completedStages.clear();
     roundsByDay.clear();
     winsByDay.clear();
     xp.value = 0;
