@@ -32,6 +32,7 @@ android {
         minSdk = maxOf(flutter.minSdkVersion, 23)
         // Puzmori production App ID; override only for a separate AdMob app (see RELEASE.md).
         manifestPlaceholders["admobAppId"] = providers.gradleProperty("admobAppId").orElse("ca-app-pub-9712392194582442~6789141649").get()
+        manifestPlaceholders["billingKey"] = providers.gradleProperty("puzmoriBillingKey").orElse("").get()
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -71,4 +72,5 @@ flutter {
 dependencies {
     implementation("com.google.android.gms:play-services-nearby:19.5.1")
     implementation("com.google.android.play:review:2.0.2")
+    implementation("com.android.billingclient:billing:8.0.0")
 }
