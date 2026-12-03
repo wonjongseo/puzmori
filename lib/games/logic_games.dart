@@ -244,35 +244,62 @@ class NonogramPuzzle extends Puzzle {
   NonogramPuzzle(GameInfo info, int seed, {int difficulty = 1})
     : super(info, seed, difficulty >= 3 ? 10 : difficulty == 2 ? 7 : 5,
         difficulty >= 3 ? 10 : difficulty == 2 ? 7 : 5) {
-    if (rows > 5) {
-      // Nested row lengths give a uniquely reconstructible binary matrix:
-      // the longest rows must occupy every column with nonzero remaining sum.
-      final lengths = List.generate(rows, (i) => i + 1);
-      shuffle(lengths);
-      final mirror = random(2) == 1;
-      final transpose = random(2) == 1;
-      aux = List.generate(size, (i) {
-        final r = transpose ? i % cols : i ~/ cols;
-        final c = transpose ? i ~/ cols : i % cols;
-        return (mirror ? cols - 1 - c : c) < lengths[r] ? 1 : 0;
-      });
-      return;
+    // Only publish a board when its exact row/column clues have one solution.
+    // A bounded search refuses uncertain candidates instead of guessing.
+    for (var attempt = 0; attempt < 24; attempt++) {
+      final candidate = List.generate(size, (_) => random(100) < 55 ? 1 : 0);
+      if (uniqueSolution(candidate, rows)) {
+        aux = candidate;
+        return;
+      }
     }
-    const patterns = [
-      ['01110', '11111', '11111', '01110', '00100'],
-      ['00100', '01110', '11111', '00100', '00100'],
-      ['10001', '11011', '11111', '01110', '00100'],
-      ['11111', '10001', '10101', '10001', '11111'],
-      ['00100', '01110', '10101', '00100', '01110'],
-    ];
-    final p = patterns[random(patterns.length)];
-    aux = p.join().split('').map(int.parse).toList();
-    if (random(2) == 1) {
-      aux = List.generate(
-        size,
-        (i) => aux[i ~/ cols * cols + cols - 1 - i % cols],
-      );
+    // Nested rows are uniquely determined by their distinct sums, even after
+    // row permutations, reflection or transposition.
+    final lengths = List.generate(rows, (i) => i + 1);
+    shuffle(lengths);
+    final mirror = random(2) == 1;
+    final transpose = random(2) == 1;
+    aux = List.generate(size, (i) {
+      final r = transpose ? i % cols : i ~/ cols;
+      final c = transpose ? i ~/ cols : i % cols;
+      return (mirror ? cols - 1 - c : c) < lengths[r] ? 1 : 0;
+    });
+  }
+
+  static final _patternsBySize = <int, Map<String, List<int>>>{};
+
+  /// Exact count up to two solutions; false also means search budget exhausted.
+  static bool uniqueSolution(List<int> board, int n, {int budget = 12000}) {
+    if (n < 1 || n > 10 || board.length != n * n ||
+        board.any((v) => v != 0 && v != 1)) return false;
+    final patterns = _patternsBySize.putIfAbsent(n, () {
+      final out = <String, List<int>>{};
+      for (var mask = 0; mask < (1 << n); mask++) {
+        final clue = _runs(List.generate(n, (i) => (mask >> i) & 1)).join(',');
+        out.putIfAbsent(clue, () => []).add(mask);
+      }
+      return out;
+    });
+    final rowOptions = List.generate(n, (r) =>
+      patterns[_runs(board.sublist(r * n, (r + 1) * n)).join(',')]!);
+    final colOptions = List.generate(n, (c) =>
+      patterns[_runs(List.generate(n, (r) => board[r * n + c])).join(',')]!);
+    var count = 0, visited = 0;
+    var exceeded = false;
+    void search(int row, List<List<int>> columns) {
+      if (count >= 2 || exceeded) return;
+      if (++visited > budget) { exceeded = true; return; }
+      if (row == n) { count++; return; }
+      for (final mask in rowOptions[row]) {
+        final next = List.generate(n, (c) => columns[c]
+          .where((v) => ((v >> row) & 1) == ((mask >> c) & 1)).toList());
+        if (next.any((v) => v.isEmpty)) continue;
+        search(row + 1, next);
+        if (count >= 2 || exceeded) return;
+      }
     }
+    search(0, colOptions);
+    return count == 1 && !exceeded;
   }
   List<int> _row(int r, List<int> a) =>
       _runs(a.sublist(r * cols, (r + 1) * cols));
