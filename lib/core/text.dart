@@ -28,6 +28,7 @@ int languageForLocales(Iterable<Locale> locales) {
 int deviceLanguage() => languageForLocales(PlatformDispatcher.instance.locales);
 
 const translations = <String, List<String>>{
+  'privacyWebUnavailable': ['Could not open the browser. You can read the policy here or copy its URL.', '브라우저를 열 수 없어요. 여기서 방침을 읽거나 주소를 복사할 수 있어요.', 'ブラウザを開けません。ここで方針を読むか URL をコピーできます。', '无法打开浏览器。您可以在此阅读政策或复制网址。', 'No se pudo abrir el navegador. Puedes leer la política aquí o copiar su URL.'],
   'attendance': ["Daily check-in","일일 출석","毎日チェックイン","每日签到","Registro diario"],
   'attendanceDone': ["Checked in today","오늘 출석 완료","本日チェックイン済み","今日已签到","Registro completado"],
   'streak': ["Consecutive days","연속 출석일","連続日数","连续签到天数","Días consecutivos"],
