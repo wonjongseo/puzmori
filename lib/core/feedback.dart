@@ -131,16 +131,64 @@ class GameFeedback {
   /// Bundled original audio; no network, plugin or remote media required.
   /// A generation token prevents a late asset load from starting music after
   /// a pause, close, advertisement or newer request.
+  /// Two light procedural tracks, synthesized once in an isolate and cached.
+  /// No additional audio files are bundled.
+  static Uint8List composeMusic(String theme) {
+    final board = theme == 'board';
+    final beat = board ? .44 : .56;
+    final melody = board
+        ? [60, 64, 67, 72, 69, 67, 64, 62, 65, 69, 72, 74, 72, 69, 67, 64]
+        : [60, 64, 67, 64, 62, 65, 69, 65, 64, 67, 71, 67, 62, 65, 69, 67];
+    final bass = board ? [48, 45, 53, 55] : [48, 50, 52, 55];
+    final samplesPerBeat = (beat * sampleRate).round();
+    final count = samplesPerBeat * melody.length;
+    final data = ByteData(44 + count * 2);
+    void ascii(int offset, String value) {
+      for (var i = 0; i < value.length; i++) {
+        data.setUint8(offset + i, value.codeUnitAt(i));
+      }
+    }
+    ascii(0, 'RIFF');
+    data.setUint32(4, data.lengthInBytes - 8, Endian.little);
+    ascii(8, 'WAVEfmt ');
+    data.setUint32(16, 16, Endian.little);
+    data.setUint16(20, 1, Endian.little);
+    data.setUint16(22, 1, Endian.little);
+    data.setUint32(24, sampleRate, Endian.little);
+    data.setUint32(28, sampleRate * 2, Endian.little);
+    data.setUint16(32, 2, Endian.little);
+    data.setUint16(34, 16, Endian.little);
+    ascii(36, 'data');
+    data.setUint32(40, count * 2, Endian.little);
+    double frequency(int midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+    for (var i = 0; i < count; i++) {
+      final step = i ~/ samplesPerBeat;
+      final time = (i % samplesPerBeat) / sampleRate;
+      final envelope = math.min(1.0, time / .035) *
+          math.min(1.0, (samplesPerBeat / sampleRate - time) / .07) *
+          math.exp(-2 * time / beat);
+      final lead = math.sin(2 * math.pi * frequency(melody[step]) * time);
+      final low = math.sin(2 * math.pi * frequency(bass[step ~/ 4]) * time);
+      final overtone = math.sin(4 * math.pi * frequency(melody[step]) * time);
+      data.setInt16(44 + i * 2,
+          ((lead * .42 + low * .30 + overtone * .08) * envelope * 9500).round(),
+          Endian.little);
+    }
+    return data.buffer.asUint8List();
+  }
+
   static Future<void> startMusic({
     required bool arcade,
+    String? theme,
     bool playInSilent = true,
   }) async {
     final request = ++_musicRequest;
-    final path = 'assets/audio/${arcade ? 'playful' : 'garden'}.m4a';
+    final generated = theme == 'logic' || theme == 'board';
+    final path = generated ? 'generated/$theme.wav' : 'assets/audio/${arcade ? 'playful' : 'garden'}.m4a';
     try {
       final data = await _musicBytes.putIfAbsent(
         path,
-        () => rootBundle.load(path),
+        () async => generated ? ByteData.sublistView(await compute(composeMusic, theme!)) : await rootBundle.load(path),
       );
       if (request != _musicRequest) return;
       await channel.invokeMethod<void>('startMusic', {
