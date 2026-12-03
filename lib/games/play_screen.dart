@@ -753,7 +753,7 @@ class _PlayScreenState extends State<PlayScreen>
   List<int> get _availableModes {
     if (_logicDifficulty) return [0, 1, 2];
     if (p.info.id == 'mahjong') return [1, 2, 3];
-    if (p is SolitairePuzzle) return [0, 1];
+    if (p.info.id == 'solitaire') return [0, 1, 2];
     if (p is SortPuzzle) return [0, 1, 2];
     if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return [1, 2, 3];
     return List.generate(14, (i) => i);
@@ -762,7 +762,7 @@ class _PlayScreenState extends State<PlayScreen>
   String _modeLabel(int difficulty) {
     if (_logicDifficulty) return t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()]);
     if (p.info.id == 'mahjong') return t(difficulty >= 3 ? 'threeLayers' : difficulty >= 2 ? 'twoLayers' : 'oneLayer');
-    if (p is SolitairePuzzle) return t(difficulty == 0 ? 'relaxedMode' : 'normal');
+    if (p.info.id == 'solitaire') return t(difficulty >= 2 ? 'pyramidMode' : difficulty == 0 ? 'relaxedMode' : 'normal');
     if (p is SortPuzzle) return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0 ? 3 : difficulty >= 2 ? 6 : 4}';
     if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return '${t('stageMode')} $difficulty';
     return difficulty == 3
@@ -940,7 +940,7 @@ class _PlayScreenState extends State<PlayScreen>
                             ),
                           ),
                         ),
-                      if (!networkGame && session.daily == null && (_logicDifficulty || p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
+                      if (!networkGame && session.daily == null && (_logicDifficulty || p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p.info.id == 'solitaire' || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: OutlinedButton.icon(
