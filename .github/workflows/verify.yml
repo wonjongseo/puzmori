@@ -62,8 +62,8 @@ jobs:
       - run: flutter pub get
       - name: Resolve updated iOS advertising SDK
         run: |
-          flutter build ios --config-only --no-codesign --dart-define=ADMOB_TEST_MODE=true
+          flutter precache --ios
           cd ios
-          pod update Google-Mobile-Ads-SDK GoogleUserMessagingPlatform --repo-update
+          pod update google_mobile_ads Google-Mobile-Ads-SDK GoogleUserMessagingPlatform --repo-update
       - run: flutter build ios --debug --no-codesign --dart-define=ADMOB_TEST_MODE=true
       - run: flutter build ios --release --no-codesign --dart-define=ADMOB_TEST_MODE=true
