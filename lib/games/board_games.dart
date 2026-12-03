@@ -406,18 +406,36 @@ class MancalaPuzzle extends Puzzle {
 /// Curated original K+Q mating positions: only legal, non-discovered checkmates score.
 class ChessPuzzle extends Puzzle {
   ChessPuzzle(GameInfo info, int seed) : super(info, seed, 8, 8) {
-    // Black king h8, white king f6, queen g6. Qg7 is mate.
-    b[7] = -1;
-    b[21] = 1;
-    b[22] = 2;
-    if (random(2) == 1) {
-      b = List.generate(size, (i) => b[i ~/ 8 * 8 + 7 - i % 8]);
+    // Each base position has exactly one legal mate in one. Reflect/rotate
+    // it deterministically for variety; saved boards still restore unchanged.
+    const positions = [
+      (0, 2, 3, 2), (0, 16, 46, 2), (0, 18, 57, 2),
+      (1, 16, 13, 2), (1, 17, 34, 2), (1, 18, 16, 2),
+      (2, 17, 8, 2), (2, 18, 41, 2), (2, 19, 63, 2),
+      (3, 18, 8, 2), (3, 19, 36, 2), (3, 20, 57, 2),
+      (0, 2, 17, 3), (0, 10, 63, 3), (0, 17, 63, 3),
+      (1, 17, 11, 3), (1, 17, 37, 3), (1, 17, 63, 3),
+      (2, 18, 8, 3), (2, 18, 37, 3), (2, 18, 63, 3),
+      (3, 19, 8, 3), (3, 19, 37, 3), (3, 19, 63, 3),
+    ];
+    final position = positions[random(positions.length)];
+    final transform = random(8);
+    int square(int i) {
+      var r = i ~/ 8, c = i % 8;
+      if ((transform & 1) != 0) r = 7 - r;
+      if ((transform & 2) != 0) c = 7 - c;
+      if ((transform & 4) != 0) return c * 8 + r;
+      return r * 8 + c;
     }
+    b[square(position.$1)] = -1;
+    b[square(position.$2)] = 1;
+    b[square(position.$3)] = position.$4;
   }
   @override
   String label(int i) => switch (b[i]) {
     1 => '♔',
     2 => '♕',
+    3 => '♖',
     -1 => '♚',
     _ => '',
   };
@@ -429,10 +447,10 @@ class ChessPuzzle extends Puzzle {
       : 2;
   bool _adjacent(int a, int c) =>
       math.max((a ~/ 8 - c ~/ 8).abs(), (a % 8 - c % 8).abs()) == 1;
-  bool _queen(int from, int to, List<int> a) {
+  bool _line(int from, int to, List<int> a, {bool rook = false}) {
     if (from == to) return false;
     final dr = to ~/ 8 - from ~/ 8, dc = to % 8 - from % 8;
-    if (dr != 0 && dc != 0 && dr.abs() != dc.abs()) return false;
+    if (dr != 0 && dc != 0 && (rook || dr.abs() != dc.abs())) return false;
     final n = math.max(dr.abs(), dc.abs());
     for (var k = 1; k < n; k++) {
       if (a[(from ~/ 8 + dr.sign * k) * 8 + from % 8 + dc.sign * k] != 0) {
@@ -443,8 +461,10 @@ class ChessPuzzle extends Puzzle {
   }
 
   bool _attacked(int i, List<int> a) {
-    final k = a.indexOf(1), q = a.indexOf(2);
-    return (k >= 0 && _adjacent(k, i)) || (q >= 0 && _queen(q, i, a));
+    final k = a.indexOf(1), q = a.indexOf(2), r = a.indexOf(3);
+    return (k >= 0 && _adjacent(k, i)) ||
+        (q >= 0 && _line(q, i, a)) ||
+        (r >= 0 && _line(r, i, a, rook: true));
   }
 
   bool _mate(List<int> a) {
@@ -464,6 +484,38 @@ class ChessPuzzle extends Puzzle {
   }
 
   @override
+  bool get canHint => true;
+
+  List<(int, int)> mateMoves() {
+    final result = <(int, int)>[];
+    for (var from = 0; from < size; from++) {
+      final v = b[from];
+      if (v <= 0) continue;
+      for (var to = 0; to < size; to++) {
+        if (b[to] != 0) continue;
+        final legal = v == 1
+            ? _adjacent(from, to) && !_adjacent(to, b.indexOf(-1))
+            : _line(from, to, b, rook: v == 3);
+        if (!legal) continue;
+        final next = List<int>.of(b);
+        next[from] = 0;
+        next[to] = v;
+        if (_mate(next)) result.add((from, to));
+      }
+    }
+    return result;
+  }
+
+  @override
+  bool hint() {
+    if (ended) return false;
+    final solutions = mateMoves();
+    if (solutions.isEmpty) return false;
+    selected = solutions.first.$1;
+    return true;
+  }
+
+  @override
   void tap(int i) {
     if (ended) return;
     if (b[i] > 0) {
@@ -474,7 +526,7 @@ class ChessPuzzle extends Puzzle {
     final v = b[selected];
     final ok = v == 1
         ? _adjacent(selected, i) && !_adjacent(i, b.indexOf(-1))
-        : _queen(selected, i, b);
+        : _line(selected, i, b, rook: v == 3);
     if (!ok) return;
     remember();
     b[i] = v;
