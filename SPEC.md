@@ -286,3 +286,8 @@ SPEC.md / RELEASE.md / AGENTS.md
 - Release 운영 광고 기본 활성화, Debug 및 명시적 테스트 모드에는 Google 공식 테스트 광고 단위 사용. Profile 기본 운영 비활성화. ADMOB_ENABLED=false 전체 차단 및 ADMOB_PRODUCTION_ENABLED=false 운영 차단 유지. 운영 ID 형식 검증, 샘플 ID 차단, UMP 동의 확인 유지.
 - 배너 위치 및 전면 광고 기존 3회/5분 조건, 멀티플레이 중 광고 미노출 정책 변경 없음. 별도 서버/API 비용 추가 없음.
 - 검증: 소스 ID 및 번들 ID 확인. Flutter 분석/테스트, 실기기 광고 및 UMP, AdMob 계정 승인/수익 검증 미수행.
+
+
+## 2026-12-03 — 프로필 컴파일 오류 수정
+- 장르별 승률 텍스트의 잘못된 문자열 및 중복 삽입된 main.dart 후반부 제거. 출석, 주간 챌린지, 업적, 숙련도, 고객 지원, 배너 광고 위젯 유지.
+- 원격 소스 구조 확인. Flutter 분석·빌드 및 자동 테스트는 실행 환경에서 미검증.
