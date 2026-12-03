@@ -288,3 +288,9 @@ SPEC.md / RELEASE.md / AGENTS.md
 - 5개 언어 스토어 설명/키워드/출시 노트 및 심사·데이터 공개 체크리스트 추가(STORE_LISTING.md, RELEASE_COMPLIANCE.md). iOS AdMob SKAdNetwork 50개 ID 등록.
 - 기존 CI에서 Android Gradle 최소 버전 불일치, iOS 자동 SwiftPM 마이그레이션 파싱 오류, 포맷 검사 실패를 발견. Flutter 3.50 최소 Gradle 9.3.1/AGP 9.1.1/Kotlin 2.4.10 설정, 기존 플러그인 호환 DSL 유지, iOS 15.0 상향 및 Flutter 자동 SwiftPM 마이그레이션 비활성화(Nearby 수동 Swift Package 유지), CI 분석/테스트 및 릴리스 빌드 추가. 최신 변경 후 빌드 성공은 확인되지 않음.
 - 출시 전 필수: CI 및 실제 빌드 통과, 포맷 정리, 앱 개인정보/SDK 매니페스트 검토, Pages URL 200 확인, 광고 심사·UMP·스토어 계정·서명·메타데이터 승인, 실제 앱 스크린샷 및 실기기 QA. 무운영비 원칙 유지.
+
+
+## 2026-12-03 — 출시 CI 오류 수정
+- CI 47128141296: Flutter 분석 성공, 자동 테스트 97개 통과/1개 실패(EOS 삭제 후 남아 있던 countdown 번역 테스트), Dart format 9개 파일 불일치, Android Gradle Kotlin DSL의 java.util.Properties 참조 실패; iOS 작업 대기.
+- 삭제된 EOS 테스트를 현재 근거리/LAN 5개 언어 및 제거된 온라인 키 회귀 테스트로 교체. Android는 Properties 명시 import 및 Kotlin compilerOptions JVM 17 사용. 기존 광고 ID/서명·게임 기능 유지.
+- 중복 CI 실행을 동일 브랜치에서 취소하도록 설정. 최신 커밋의 자동 테스트, 포맷 및 네이티브 빌드 결과는 재검증 필요.
