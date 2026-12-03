@@ -19,11 +19,18 @@ enum GameCue {
 class GameFeedback {
   static const channel = MethodChannel('puzmori/feedback');
   static const sampleRate = 22050;
-  static final _waves = <GameCue, Uint8List>{};
+  static final _waves = <(GameCue, String), Uint8List>{};
+  static int _profile(String id) => id.codeUnits.fold(0, (h, c) => (h * 31 + c) & 0x7fffffff);
   static final _musicBytes = <String, Future<ByteData>>{};
   static int _musicRequest = 0;
 
-  static Uint8List wave(GameCue cue) => _waves.putIfAbsent(cue, () {
+  static Uint8List wave(GameCue cue, {String gameId = ''}) {
+    final key = (cue, gameId);
+    if (_waves.length >= 36 && !_waves.containsKey(key)) _waves.remove(_waves.keys.first);
+    return _waves.putIfAbsent(key, () {
+    final profile = _profile(gameId);
+    final pitch = math.pow(2, ((profile % 9) - 4) / 12).toDouble();
+    final harmonics = .15 + (profile % 5) * .04;
     final notes = switch (cue) {
       GameCue.select => [(659.25, .075)],
       GameCue.move => [(523.25, .075), (783.99, .09)],
@@ -73,10 +80,10 @@ class GameFeedback {
             math.min(1.0, time / .006) *
             math.min(1.0, (duration - time) / .018) *
             math.exp(-1.65 * time / duration);
-        final phase = 2 * math.pi * frequency * time;
+        final phase = 2 * math.pi * frequency * (gameId.isEmpty ? 1.0 : pitch) * time;
         final value =
             (math.sin(phase) +
-                .22 * math.sin(phase * 2.0) +
+                (gameId.isEmpty ? .22 : harmonics) * math.sin(phase * 2.0) +
                 .08 * math.sin(phase * 3.0)) *
             envelope *
             18500;
@@ -85,19 +92,22 @@ class GameFeedback {
       }
     }
     return data.buffer.asUint8List();
-  });
+    });
+  }
 
   static Future<void> play(
     GameCue cue, {
     required bool sound,
     required bool haptic,
+    String gameId = '',
     bool playInSilent = true,
   }) async {
     if (!sound && !haptic) return;
     try {
       await channel.invokeMethod<void>('play', {
         'cue': cue.name,
-        'sound': sound ? wave(cue) : null,
+        'sound': sound ? wave(cue, gameId: gameId) : null,
+        'game': gameId,
         'haptic': haptic,
         'playInSilent': playInSilent,
       });
@@ -134,8 +144,10 @@ class GameFeedback {
   /// Two light procedural tracks, synthesized once in an isolate and cached.
   /// No additional audio files are bundled.
   static Uint8List composeMusic(String theme) {
-    final board = theme == 'board';
-    final beat = board ? .44 : .56;
+    final board = theme.startsWith('board');
+    final custom = theme.contains(':');
+    final profile = _profile(theme);
+    final beat = custom ? (theme.startsWith('action') ? .34 : theme.startsWith('match') ? .43 : .55) + (profile % 5) * .02 : board ? .44 : .56;
     final melody = board
         ? [60, 64, 67, 72, 69, 67, 64, 62, 65, 69, 72, 74, 72, 69, 67, 64]
         : [60, 64, 67, 64, 62, 65, 69, 65, 64, 67, 71, 67, 62, 65, 69, 67];
@@ -160,16 +172,18 @@ class GameFeedback {
     data.setUint16(34, 16, Endian.little);
     ascii(36, 'data');
     data.setUint32(40, count * 2, Endian.little);
-    double frequency(int midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+    final shift = custom ? profile % 7 - 3 : 0;
+    double frequency(int midi) => 440 * math.pow(2, (midi + shift - 69) / 12).toDouble();
     for (var i = 0; i < count; i++) {
       final step = i ~/ samplesPerBeat;
       final time = (i % samplesPerBeat) / sampleRate;
       final envelope = math.min(1.0, time / .035) *
           math.min(1.0, (samplesPerBeat / sampleRate - time) / .07) *
           math.exp(-2 * time / beat);
-      final lead = math.sin(2 * math.pi * frequency(melody[step]) * time);
+      final note = melody[custom ? (step + (profile % 4) * 4) % melody.length : step];
+      final lead = math.sin(2 * math.pi * frequency(note) * time);
       final low = math.sin(2 * math.pi * frequency(bass[step ~/ 4]) * time);
-      final overtone = math.sin(4 * math.pi * frequency(melody[step]) * time);
+      final overtone = math.sin(4 * math.pi * frequency(note) * time);
       data.setInt16(44 + i * 2,
           ((lead * .42 + low * .30 + overtone * .08) * envelope * 9500).round(),
           Endian.little);
@@ -183,9 +197,10 @@ class GameFeedback {
     bool playInSilent = true,
   }) async {
     final request = ++_musicRequest;
-    final generated = theme == 'logic' || theme == 'board';
+    final generated = theme == 'logic' || theme == 'board' || (theme?.contains(':') ?? false);
     final path = generated ? 'generated/$theme.wav' : 'assets/audio/${arcade ? 'playful' : 'garden'}.m4a';
     try {
+      if (_musicBytes.length >= 4 && !_musicBytes.containsKey(path)) _musicBytes.remove(_musicBytes.keys.first);
       final data = await _musicBytes.putIfAbsent(
         path,
         () async => generated ? ByteData.sublistView(await compute(composeMusic, theme!)) : await rootBundle.load(path),
