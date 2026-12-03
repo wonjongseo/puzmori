@@ -5,7 +5,10 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:get/get.dart';
 
 class Ads extends GetxController {
-  static const production = bool.fromEnvironment('ADMOB_PRODUCTION_ENABLED');
+  static const production = bool.fromEnvironment(
+    'ADMOB_PRODUCTION_ENABLED',
+    defaultValue: kReleaseMode,
+  );
   static const overrideTest = bool.fromEnvironment('ADMOB_TEST_MODE');
   static const enabledForAds = bool.fromEnvironment(
     'ADMOB_ENABLED',
@@ -21,18 +24,36 @@ class Ads extends GetxController {
   String get bannerId => testMode
       ? '$_prefix${ios ? '2934735716' : '6300978111'}'
       : ios
-      ? const String.fromEnvironment('ADMOB_IOS_BANNER')
-      : const String.fromEnvironment('ADMOB_ANDROID_BANNER');
+      ? const String.fromEnvironment(
+          'ADMOB_IOS_BANNER',
+          defaultValue: 'ca-app-pub-9712392194582442/9223733297',
+        )
+      : const String.fromEnvironment(
+          'ADMOB_ANDROID_BANNER',
+          defaultValue: 'ca-app-pub-9712392194582442/7076082102',
+        );
   String get interstitialId => testMode
       ? '$_prefix${ios ? '4411468910' : '1033173712'}'
       : ios
-      ? const String.fromEnvironment('ADMOB_IOS_INTERSTITIAL')
-      : const String.fromEnvironment('ADMOB_ANDROID_INTERSTITIAL');
+      ? const String.fromEnvironment(
+          'ADMOB_IOS_INTERSTITIAL',
+          defaultValue: 'ca-app-pub-9712392194582442/6050775043',
+        )
+      : const String.fromEnvironment(
+          'ADMOB_ANDROID_INTERSTITIAL',
+          defaultValue: 'ca-app-pub-9712392194582442/2686245106',
+        );
   String get rewardedId => testMode
       ? '$_prefix${ios ? '1712485313' : '5224354917'}'
       : ios
-      ? const String.fromEnvironment('ADMOB_IOS_REWARDED')
-      : const String.fromEnvironment('ADMOB_ANDROID_REWARDED');
+      ? const String.fromEnvironment(
+          'ADMOB_IOS_REWARDED',
+          defaultValue: 'ca-app-pub-9712392194582442/1084941711',
+        )
+      : const String.fromEnvironment(
+          'ADMOB_ANDROID_REWARDED',
+          defaultValue: 'ca-app-pub-9712392194582442/7747000092',
+        );
   final allowed = false.obs,
       rewardReady = false.obs,
       privacyRequired = false.obs;
