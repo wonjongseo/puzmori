@@ -1,3 +1,6 @@
+import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,7 +8,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val releaseKeys = java.util.Properties()
+val releaseKeys = Properties()
 val releaseKeyFile = rootProject.file("key.properties")
 if (releaseKeyFile.exists()) {
     releaseKeyFile.inputStream().use { releaseKeys.load(it) }
@@ -20,10 +23,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -54,6 +53,12 @@ android {
             // Local test builds may use debug signing; store builds require key.properties.
             signingConfig = signingConfigs.getByName(if (releaseKeyFile.exists()) "release" else "debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
