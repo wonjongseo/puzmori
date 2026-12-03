@@ -72,8 +72,14 @@ void main() {
   });
 
   test('match modes have distinct targets and endless can end', () {
-    expect((createPuzzle('match3', 5, difficulty: 0) as MatchPuzzle).target, 800);
-    expect((createPuzzle('match3', 5, difficulty: 13) as MatchPuzzle).target, 3000);
+    expect(
+      (createPuzzle('match3', 5, difficulty: 0) as MatchPuzzle).target,
+      800,
+    );
+    expect(
+      (createPuzzle('match3', 5, difficulty: 13) as MatchPuzzle).target,
+      3000,
+    );
     final p = createPuzzle('match3', 5, difficulty: 3) as MatchPuzzle;
     final move = p.legalSwap()!;
     p.tap(move.$1);

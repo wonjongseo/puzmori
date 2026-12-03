@@ -66,7 +66,10 @@ void main() {
         expect(tr(key, i), isNotEmpty);
       }
     }
-    expect(translations.keys.where((key) => key.startsWith('mpOnline')), isEmpty);
+    expect(
+      translations.keys.where((key) => key.startsWith('mpOnline')),
+      isEmpty,
+    );
   });
 
   for (final lang in [3, 4]) {

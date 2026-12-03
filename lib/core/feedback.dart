@@ -148,6 +148,7 @@ class GameFeedback {
         data.setUint8(offset + i, value.codeUnitAt(i));
       }
     }
+
     ascii(0, 'RIFF');
     data.setUint32(4, data.lengthInBytes - 8, Endian.little);
     ascii(8, 'WAVEfmt ');
@@ -160,19 +161,23 @@ class GameFeedback {
     data.setUint16(34, 16, Endian.little);
     ascii(36, 'data');
     data.setUint32(40, count * 2, Endian.little);
-    double frequency(int midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+    double frequency(int midi) =>
+        440 * math.pow(2, (midi - 69) / 12).toDouble();
     for (var i = 0; i < count; i++) {
       final step = i ~/ samplesPerBeat;
       final time = (i % samplesPerBeat) / sampleRate;
-      final envelope = math.min(1.0, time / .035) *
+      final envelope =
+          math.min(1.0, time / .035) *
           math.min(1.0, (samplesPerBeat / sampleRate - time) / .07) *
           math.exp(-2 * time / beat);
       final lead = math.sin(2 * math.pi * frequency(melody[step]) * time);
       final low = math.sin(2 * math.pi * frequency(bass[step ~/ 4]) * time);
       final overtone = math.sin(4 * math.pi * frequency(melody[step]) * time);
-      data.setInt16(44 + i * 2,
-          ((lead * .42 + low * .30 + overtone * .08) * envelope * 9500).round(),
-          Endian.little);
+      data.setInt16(
+        44 + i * 2,
+        ((lead * .42 + low * .30 + overtone * .08) * envelope * 9500).round(),
+        Endian.little,
+      );
     }
     return data.buffer.asUint8List();
   }
@@ -184,11 +189,15 @@ class GameFeedback {
   }) async {
     final request = ++_musicRequest;
     final generated = theme == 'logic' || theme == 'board';
-    final path = generated ? 'generated/$theme.wav' : 'assets/audio/${arcade ? 'playful' : 'garden'}.m4a';
+    final path = generated
+        ? 'generated/$theme.wav'
+        : 'assets/audio/${arcade ? 'playful' : 'garden'}.m4a';
     try {
       final data = await _musicBytes.putIfAbsent(
         path,
-        () async => generated ? ByteData.sublistView(await compute(composeMusic, theme!)) : await rootBundle.load(path),
+        () async => generated
+            ? ByteData.sublistView(await compute(composeMusic, theme!))
+            : await rootBundle.load(path),
       );
       if (request != _musicRequest) return;
       await channel.invokeMethod<void>('startMusic', {

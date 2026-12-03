@@ -67,7 +67,9 @@ class TangramPuzzle extends Puzzle {
   List<(int, int)> positioned(int index) {
     final anchor = aux[index];
     if (anchor < 0) return [];
-    return piece(index).map((v) => (v.$1 + anchor % cols, v.$2 + anchor ~/ cols)).toList();
+    return piece(
+      index,
+    ).map((v) => (v.$1 + anchor % cols, v.$2 + anchor ~/ cols)).toList();
   }
 
   bool _inside(List<(int, int)> polygon, double x, double y) {
@@ -83,7 +85,8 @@ class TangramPuzzle extends Puzzle {
   }
 
   List<int>? _mask(List<(int, int)> polygon) {
-    if (polygon.any((p) => p.$1 < 0 || p.$2 < 0 || p.$1 > cols || p.$2 > rows)) return null;
+    if (polygon.any((p) => p.$1 < 0 || p.$2 < 0 || p.$1 > cols || p.$2 > rows))
+      return null;
     const samples = [(0.5, 1 / 6), (5 / 6, 0.5), (0.5, 5 / 6), (1 / 6, 0.5)];
     return List.generate(size, (i) {
       var mask = 0;
@@ -153,9 +156,9 @@ class TangramPuzzle extends Puzzle {
   @override
   void tap(int i) {
     if (ended || !valid(i) || selected < 0 || aux[selected] >= 0) return;
-    final polygon = piece(selected)
-        .map((v) => (v.$1 + i % cols, v.$2 + i ~/ cols))
-        .toList();
+    final polygon = piece(
+      selected,
+    ).map((v) => (v.$1 + i % cols, v.$2 + i ~/ cols)).toList();
     final mask = _mask(polygon);
     if (mask == null) return;
     for (var j = 0; j < size; j++) {
@@ -169,6 +172,8 @@ class TangramPuzzle extends Puzzle {
     selected = aux.indexOf(-1);
     moves++;
     score += 50;
-    if (selected < 0 && List.generate(size, (i) => b[i] == target[i]).every((v) => v)) win();
+    if (selected < 0 &&
+        List.generate(size, (i) => b[i] == target[i]).every((v) => v))
+      win();
   }
 }

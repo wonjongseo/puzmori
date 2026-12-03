@@ -365,86 +365,83 @@ Future<bool> showGameGuide(
   Future<void> Function()? onPractice,
 }) async {
   final result = await showModalBottomSheet<int>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        builder: (c) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: GardenArt(
-                    kind: games.indexOf(info),
-                    glyph: info.icon,
-                    size: 94,
-                  ),
-                ),
-                Text(
-                  info.name(lang),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(c).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _GuideStep(
-                  number: 1,
-                  title: tr('goalRules', lang),
-                  body: info.help(lang),
-                ),
-                const SizedBox(height: 10),
-                _GuideStep(
-                  number: 2,
-                  title: tr('playTip', lang),
-                  body: guideTips[info.id]?[lang] ?? info.help(lang),
-                ),
-                if (info.id == 'match3') ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        const GardenArt(kind: 0, size: 42),
-                      const Icon(Icons.arrow_forward_rounded),
-                      Icon(
-                        Icons.auto_awesome_rounded,
-                        color: Theme.of(c).colorScheme.primary,
-                        size: 35,
-                      ),
-                    ],
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: GardenArt(
+                kind: games.indexOf(info),
+                glyph: info.icon,
+                size: 94,
+              ),
+            ),
+            Text(
+              info.name(lang),
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                c,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 12),
+            _GuideStep(
+              number: 1,
+              title: tr('goalRules', lang),
+              body: info.help(lang),
+            ),
+            const SizedBox(height: 10),
+            _GuideStep(
+              number: 2,
+              title: tr('playTip', lang),
+              body: guideTips[info.id]?[lang] ?? info.help(lang),
+            ),
+            if (info.id == 'match3') ...[
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    const GardenArt(kind: 0, size: 42),
+                  const Icon(Icons.arrow_forward_rounded),
+                  Icon(
+                    Icons.auto_awesome_rounded,
+                    color: Theme.of(c).colorScheme.primary,
+                    size: 35,
                   ),
                 ],
-                if (info.twoPlayers)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      tr('localTwo', lang),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: () => Navigator.pop(c, 1),
-                  icon: Icon(
-                    intro ? Icons.play_arrow_rounded : Icons.check_rounded,
-                  ),
-                  label: Text(tr(intro ? 'startGame' : 'confirm', lang)),
-                ),
-                if (onPractice != null)
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.pop(c, 2),
-                    icon: const Icon(Icons.school_outlined),
-                    label: Text(tr('practiceMode', lang)),
-                  ),
-              ],
+              ),
+            ],
+            if (info.twoPlayers)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(tr('localTwo', lang), textAlign: TextAlign.center),
+              ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(c, 1),
+              icon: Icon(
+                intro ? Icons.play_arrow_rounded : Icons.check_rounded,
+              ),
+              label: Text(tr(intro ? 'startGame' : 'confirm', lang)),
             ),
-          ),
+            if (onPractice != null)
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(c, 2),
+                icon: const Icon(Icons.school_outlined),
+                label: Text(tr('practiceMode', lang)),
+              ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
   if (result == 2) {
     await onPractice?.call();
     return false;

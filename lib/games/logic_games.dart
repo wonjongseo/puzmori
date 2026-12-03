@@ -242,8 +242,20 @@ List<int> _runs(Iterable<int> a) {
 
 class NonogramPuzzle extends Puzzle {
   NonogramPuzzle(GameInfo info, int seed, {int difficulty = 1})
-    : super(info, seed, difficulty >= 3 ? 10 : difficulty == 2 ? 7 : 5,
-        difficulty >= 3 ? 10 : difficulty == 2 ? 7 : 5) {
+    : super(
+        info,
+        seed,
+        difficulty >= 3
+            ? 10
+            : difficulty == 2
+            ? 7
+            : 5,
+        difficulty >= 3
+            ? 10
+            : difficulty == 2
+            ? 7
+            : 5,
+      ) {
     if (rows > 5) {
       // Nested row lengths give a uniquely reconstructible binary matrix:
       // the longest rows must occupy every column with nonzero remaining sum.

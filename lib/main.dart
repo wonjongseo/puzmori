@@ -85,14 +85,18 @@ class Puzmori extends StatelessWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             minimumSize: const Size(48, 48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(48, 48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
@@ -174,12 +178,17 @@ class _GardenHomeState extends State<GardenHome> {
           intro: true,
           onPractice: () async {
             if (!mounted) return;
-            await Get.to<void>(() => PlayScreen(
-              session: s.start(info, difficulty: info.id == 'tangram' ? 2 : 1),
-              store: s,
-              ads: ads,
-              practice: true,
-            ));
+            await Get.to<void>(
+              () => PlayScreen(
+                session: s.start(
+                  info,
+                  difficulty: info.id == 'tangram' ? 2 : 1,
+                ),
+                store: s,
+                ads: ads,
+                practice: true,
+              ),
+            );
           },
         );
         if (!accepted || !mounted) return;
@@ -194,7 +203,9 @@ class _GardenHomeState extends State<GardenHome> {
       }
       var difficulty = info.id == 'tangram' && day == null ? 2 : 1;
       if (session == null &&
-          (info.id == 'sudoku' || info.id == 'minesweeper' || info.id == 'nonogram') &&
+          (info.id == 'sudoku' ||
+              info.id == 'minesweeper' ||
+              info.id == 'nonogram') &&
           day == null) {
         if (!mounted) return;
         final value = await showDialog<int>(
@@ -203,7 +214,11 @@ class _GardenHomeState extends State<GardenHome> {
             title: Text(t('difficulty')),
             children: [
               if (info.id == 'nonogram')
-                for (final option in [(1, '5 × 5'), (2, '7 × 7'), (3, '10 × 10')])
+                for (final option in [
+                  (1, '5 × 5'),
+                  (2, '7 × 7'),
+                  (3, '10 × 10'),
+                ])
                   SimpleDialogOption(
                     onPressed: () => Navigator.pop(c, option.$1),
                     child: Text(option.$2),
@@ -491,7 +506,9 @@ class _GardenHomeState extends State<GardenHome> {
         FilledButton.tonalIcon(
           onPressed: () {
             final candidates = games.where((g) => !g.twoPlayers).toList();
-            final pool = candidates.where((g) => !s.recent.contains(g.id)).toList();
+            final pool = candidates
+                .where((g) => !s.recent.contains(g.id))
+                .toList();
             final choices = pool.isEmpty ? candidates : pool;
             launch(choices[math.Random().nextInt(choices.length)]);
           },
@@ -708,7 +725,9 @@ class _GardenHomeState extends State<GardenHome> {
     final earned = weekly ? await s.claimWeek() : await s.checkIn();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(earned > 0 ? '+$earned XP' : t('rewardUnavailable'))),
+      SnackBar(
+        content: Text(earned > 0 ? '+$earned XP' : t('rewardUnavailable')),
+      ),
     );
   }
 
@@ -722,45 +741,81 @@ class _GardenHomeState extends State<GardenHome> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Icon(Icons.event_available_rounded, color: accent),
-              const SizedBox(width: 8),
-              Expanded(child: Text(t('attendance'), style: const TextStyle(fontWeight: FontWeight.w800))),
-              Text('${s.streak} / 7', style: TextStyle(color: accent)),
-            ]),
+            Row(
+              children: [
+                Icon(Icons.event_available_rounded, color: accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    t('attendance'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Text('${s.streak} / 7', style: TextStyle(color: accent)),
+              ],
+            ),
             const SizedBox(height: 8),
             Text('${t('streak')}: ${s.streak}'),
             const SizedBox(height: 8),
-            Row(children: [
-              for (var i = 0; i < 7; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(child: Container(
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: i < (s.streak == 0 ? 0 : (s.streak - 1) % 7 + 1) ? accent : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
+            Row(
+              children: [
+                for (var i = 0; i < 7; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: i < (s.streak == 0 ? 0 : (s.streak - 1) % 7 + 1)
+                            ? accent
+                            : Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                   ),
-                )),
+                ],
               ],
-            ]),
+            ),
             const SizedBox(height: 10),
             FilledButton.icon(
-              onPressed: s.canCheckIn ? () => _collectReward(weekly: false) : null,
-              icon: Icon(checked ? Icons.check_circle_outline_rounded : Icons.card_giftcard_rounded),
-              label: Text(checked ? t('attendanceDone') : '${t('claimReward')} +${attendanceReward(s.streak + 1)} XP'),
+              onPressed: s.canCheckIn
+                  ? () => _collectReward(weekly: false)
+                  : null,
+              icon: Icon(
+                checked
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.card_giftcard_rounded,
+              ),
+              label: Text(
+                checked
+                    ? t('attendanceDone')
+                    : '${t('claimReward')} +${attendanceReward(s.streak + 1)} XP',
+              ),
             ),
             const Divider(height: 28),
-            Text(t('weekly'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(
+              t('weekly'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 8),
             Text('${t('played')}  ${weekly.rounds}/15'),
-            LinearProgressIndicator(value: (weekly.rounds / 15).clamp(0.0, 1.0).toDouble()),
+            LinearProgressIndicator(
+              value: (weekly.rounds / 15).clamp(0.0, 1.0).toDouble(),
+            ),
             const SizedBox(height: 8),
             Text('${t('wins')}  ${weekly.wins}/5'),
-            LinearProgressIndicator(value: (weekly.wins / 5).clamp(0.0, 1.0).toDouble()),
+            LinearProgressIndicator(
+              value: (weekly.wins / 5).clamp(0.0, 1.0).toDouble(),
+            ),
             const SizedBox(height: 8),
             FilledButton.tonal(
-              onPressed: s.canClaimWeek ? () => _collectReward(weekly: true) : null,
-              child: Text(claimed ? t('rewardClaimed') : '${t('claimReward')} +150 XP'),
+              onPressed: s.canClaimWeek
+                  ? () => _collectReward(weekly: true)
+                  : null,
+              child: Text(
+                claimed ? t('rewardClaimed') : '${t('claimReward')} +150 XP',
+              ),
             ),
           ],
         ),
@@ -770,9 +825,15 @@ class _GardenHomeState extends State<GardenHome> {
 
   Widget _achievement(String label, bool earned) => ListTile(
     dense: true,
-    leading: Icon(earned ? Icons.emoji_events_rounded : Icons.lock_outline_rounded, color: earned ? accent : null),
+    leading: Icon(
+      earned ? Icons.emoji_events_rounded : Icons.lock_outline_rounded,
+      color: earned ? accent : null,
+    ),
     title: Text(label),
-    trailing: Icon(earned ? Icons.check_circle_rounded : Icons.circle_outlined, color: earned ? accent : null),
+    trailing: Icon(
+      earned ? Icons.check_circle_rounded : Icons.circle_outlined,
+      color: earned ? accent : null,
+    ),
   );
 
   Widget _profile() {
@@ -876,71 +937,95 @@ class _GardenHomeState extends State<GardenHome> {
               runSpacing: 12,
               children: [
                 for (var i = 0; i < gardenColors.length; i++)
-                  Builder(builder: (context) {
-                    final requiredXp = i * 200;
-                    final unlocked = s.xp.value >= requiredXp;
-                    return Semantics(
-                      label: '${t('friendsCollection')} ${i + 1}, ${t(unlocked ? 'friendUnlocked' : 'friendLocked')}, $requiredXp XP',
-                      child: SizedBox(
-                        width: 84,
-                        child: Column(
-                          children: [
-                            Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Opacity(
-                                  opacity: unlocked ? 1 : .24,
-                                  child: GardenArt(kind: i, size: 66),
-                                ),
-                                if (!unlocked) const Icon(Icons.lock_outline_rounded),
-                              ],
-                            ),
-                            Text('${i + 1} · $requiredXp XP', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-                          ],
+                  Builder(
+                    builder: (context) {
+                      final requiredXp = i * 200;
+                      final unlocked = s.xp.value >= requiredXp;
+                      return Semantics(
+                        label:
+                            '${t('friendsCollection')} ${i + 1}, ${t(unlocked ? 'friendUnlocked' : 'friendLocked')}, $requiredXp XP',
+                        child: SizedBox(
+                          width: 84,
+                          child: Column(
+                            children: [
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Opacity(
+                                    opacity: unlocked ? 1 : .24,
+                                    child: GardenArt(kind: i, size: 66),
+                                  ),
+                                  if (!unlocked)
+                                    const Icon(Icons.lock_outline_rounded),
+                                ],
+                              ),
+                              Text(
+                                '${i + 1} · $requiredXp XP',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    },
+                  ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 24),
         _section(t('achievements')),
-        Card(child: Column(children: [
-          _achievement(t('firstWin'), s.wins.value >= 1),
-          _achievement(t('tenWins'), s.wins.value >= 10),
-          _achievement(t('explorer'), s.records.length >= 10),
-          _achievement(t('hundredRounds'), s.total.value >= 100),
-          _achievement(t('weekStreak'), s.attendance.values.contains(100)),
-        ])),
+        Card(
+          child: Column(
+            children: [
+              _achievement(t('firstWin'), s.wins.value >= 1),
+              _achievement(t('tenWins'), s.wins.value >= 10),
+              _achievement(t('explorer'), s.records.length >= 10),
+              _achievement(t('hundredRounds'), s.total.value >= 100),
+              _achievement(t('weekStreak'), s.attendance.values.contains(100)),
+            ],
+          ),
+        ),
         const SizedBox(height: 24),
         _section(t('performance')),
-        Card(child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('performanceNote')),
-            const SizedBox(height: 12),
-            for (final genre in Genre.values) ...[
-              Builder(builder: (_) {
-                var played = 0, won = 0;
-                for (final g in games.where((g) => g.genre == genre && !g.twoPlayers)) {
-                  played += s.records[g.id]?['played'] ?? 0;
-                  won += s.records[g.id]?['wins'] ?? 0;
-                }
-                final rate = performancePercent(played, won);
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    '${t(genres[genre.index])} · '
-                    '${played == 0 ? '—' : '$rate%'} ($won/$played)',
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('performanceNote')),
+                const SizedBox(height: 12),
+                for (final genre in Genre.values) ...[
+                  Builder(
+                    builder: (_) {
+                      var played = 0, won = 0;
+                      for (final g in games.where(
+                        (g) => g.genre == genre && !g.twoPlayers,
+                      )) {
+                        played += s.records[g.id]?['played'] ?? 0;
+                        won += s.records[g.id]?['wins'] ?? 0;
+                      }
+                      final rate = performancePercent(played, won);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${t(genres[genre.index])} · '
+                            '${played == 0 ? '—' : '$rate%'} ($won/$played)',
+                          ),
+                          LinearProgressIndicator(value: rate / 100),
+                          const SizedBox(height: 12),
+                        ],
+                      );
+                    },
                   ),
-                  LinearProgressIndicator(value: rate / 100),
-                  const SizedBox(height: 12),
-                ]);
-              }),
-            ],
-          ]),
-        )),
+                ],
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 24),
         _section(t('records')),
         for (final g in games.where((g) => s.records.containsKey(g.id)))
@@ -976,7 +1061,8 @@ class _GardenHomeState extends State<GardenHome> {
             'enabled': enabled,
             'title': 'Puzmori',
             'body': t('reminderBody'),
-          }).timeout(const Duration(seconds: 45));
+          })
+          .timeout(const Duration(seconds: 45));
       if (ok != true) return false;
       s.reminderEnabled.value = enabled;
       await s.setting('reminderEnabled', '$enabled');
@@ -1076,16 +1162,18 @@ class _GardenHomeState extends State<GardenHome> {
                   title: Text(t('dailyReminder')),
                   subtitle: Text(t('reminderNote')),
                   value: s.reminderEnabled.value,
-                  onChanged: reminderBusy.value ? null : (v) async {
-                    reminderBusy.value = true;
-                    final ok = await _setReminder(v);
-                    reminderBusy.value = false;
-                    if (!ok && c.mounted) {
-                      ScaffoldMessenger.of(c).showSnackBar(
-                        SnackBar(content: Text(t('reminderDenied'))),
-                      );
-                    }
-                  },
+                  onChanged: reminderBusy.value
+                      ? null
+                      : (v) async {
+                          reminderBusy.value = true;
+                          final ok = await _setReminder(v);
+                          reminderBusy.value = false;
+                          if (!ok && c.mounted) {
+                            ScaffoldMessenger.of(c).showSnackBar(
+                              SnackBar(content: Text(t('reminderDenied'))),
+                            );
+                          }
+                        },
                 ),
                 SwitchListTile(
                   title: Text(t('contrastBoard')),
@@ -1164,7 +1252,10 @@ class _GardenHomeState extends State<GardenHome> {
                 const Divider(),
                 Text(
                   t('supportTitle'),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                  ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.bug_report_outlined),
@@ -1199,7 +1290,8 @@ class _GardenHomeState extends State<GardenHome> {
                 TextButton.icon(
                   onPressed: () async {
                     if (await _confirm(t('confirmReset'))) {
-                      if (s.reminderEnabled.value && !await _setReminder(false)) {
+                      if (s.reminderEnabled.value &&
+                          !await _setReminder(false)) {
                         if (c.mounted) {
                           ScaffoldMessenger.of(c).showSnackBar(
                             SnackBar(content: Text(t('reminderDenied'))),

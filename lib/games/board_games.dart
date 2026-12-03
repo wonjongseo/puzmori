@@ -82,7 +82,8 @@ class LinePuzzle extends Puzzle {
 }
 
 class SolitairePuzzle extends Puzzle {
-  SolitairePuzzle(GameInfo info, int seed, {this.difficulty = 1}) : super(info, seed, 5, 7) {
+  SolitairePuzzle(GameInfo info, int seed, {this.difficulty = 1})
+    : super(info, seed, 5, 7) {
     final deck = [
       for (var s = 0; s < 4; s++)
         for (var n = 1; n <= 13; n++) s * 13 + n,
@@ -137,7 +138,8 @@ class SolitairePuzzle extends Puzzle {
   List<GameButton> get buttons => [GameButton('▤ ${aux.length}', 1)];
   bool _exposed(int i) => b[i] > 0 && (i + cols >= size || b[i + cols] == 0);
   bool _legal(int i) =>
-      _exposed(i) && ((_rank(b[i]) - _rank(meta[0])).abs() == 1 ||
+      _exposed(i) &&
+      ((_rank(b[i]) - _rank(meta[0])).abs() == 1 ||
           (wrapsRanks && (_rank(b[i]) - _rank(meta[0])).abs() == 12));
   void _check() {
     if (b.every((v) => v == 0)) {
@@ -412,14 +414,30 @@ class ChessPuzzle extends Puzzle {
     // Each base position has exactly one legal mate in one. Reflect/rotate
     // it deterministically for variety; saved boards still restore unchanged.
     const positions = [
-      (0, 2, 3, 2), (0, 16, 46, 2), (0, 18, 57, 2),
-      (1, 16, 13, 2), (1, 17, 34, 2), (1, 18, 16, 2),
-      (2, 17, 8, 2), (2, 18, 41, 2), (2, 19, 63, 2),
-      (3, 18, 8, 2), (3, 19, 36, 2), (3, 20, 57, 2),
-      (0, 2, 17, 3), (0, 10, 63, 3), (0, 17, 63, 3),
-      (1, 17, 11, 3), (1, 17, 37, 3), (1, 17, 63, 3),
-      (2, 18, 8, 3), (2, 18, 37, 3), (2, 18, 63, 3),
-      (3, 19, 8, 3), (3, 19, 37, 3), (3, 19, 63, 3),
+      (0, 2, 3, 2),
+      (0, 16, 46, 2),
+      (0, 18, 57, 2),
+      (1, 16, 13, 2),
+      (1, 17, 34, 2),
+      (1, 18, 16, 2),
+      (2, 17, 8, 2),
+      (2, 18, 41, 2),
+      (2, 19, 63, 2),
+      (3, 18, 8, 2),
+      (3, 19, 36, 2),
+      (3, 20, 57, 2),
+      (0, 2, 17, 3),
+      (0, 10, 63, 3),
+      (0, 17, 63, 3),
+      (1, 17, 11, 3),
+      (1, 17, 37, 3),
+      (1, 17, 63, 3),
+      (2, 18, 8, 3),
+      (2, 18, 37, 3),
+      (2, 18, 63, 3),
+      (3, 19, 8, 3),
+      (3, 19, 37, 3),
+      (3, 19, 63, 3),
     ];
     final position = positions[random(positions.length)];
     final transform = random(8);
@@ -430,6 +448,7 @@ class ChessPuzzle extends Puzzle {
       if ((transform & 4) != 0) return c * 8 + r;
       return r * 8 + c;
     }
+
     b[square(position.$1)] = -1;
     b[square(position.$2)] = 1;
     b[square(position.$3)] = position.$4;

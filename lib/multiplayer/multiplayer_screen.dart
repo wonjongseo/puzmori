@@ -19,11 +19,7 @@ import 'nearby_link.dart';
 enum _Mode { nearby, lan }
 
 class MultiplayerScreen extends StatefulWidget {
-  const MultiplayerScreen({
-    super.key,
-    required this.store,
-    required this.ads,
-  });
+  const MultiplayerScreen({super.key, required this.store, required this.ads});
   final PlayerStore store;
   final Ads ads;
 
@@ -91,7 +87,6 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       if (mounted) setState(() => busy = false);
     }
   }
-
 
   String t(String k) => tr(k, widget.store.language.value);
   int get lang => widget.store.language.value;
@@ -231,7 +226,11 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       await _clear();
       if (mounted) {
         setState(() {
-          error = t(e is PlatformException && e.code == 'permission' ? 'mpPermission' : 'mpError');
+          error = t(
+            e is PlatformException && e.code == 'permission'
+                ? 'mpPermission'
+                : 'mpError',
+          );
         });
       }
       debugPrint('Multiplayer: ${e.runtimeType}');
@@ -287,7 +286,6 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       await link.discover(code: pin.isEmpty ? null : pin);
     });
   }
-
 
   Future<void> _join(RoomOffer offer) async {
     if (!_checkName()) return;
@@ -684,9 +682,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       ] else if (m.phase == RoomPhase.ended) ...[
         if (!m.isHost && m.joinedOffer != null)
           FilledButton(
-            onPressed: m.reconnecting
-                ? null
-                : () => m.reconnect(),
+            onPressed: m.reconnecting ? null : () => m.reconnect(),
             child: Text(t('mpReconnect')),
           ),
         OutlinedButton(

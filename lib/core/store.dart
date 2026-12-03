@@ -92,10 +92,18 @@ class PlayerStore extends GetxController {
   final winsByDay = <String, int>{}.obs;
   bool _claiming = false;
   String get today => dayKey(DateTime.now());
-  int get streak => consecutiveDays(attendance.keys, attendance.containsKey(today) ? today : shiftDay(today, -1));
+  int get streak => consecutiveDays(
+    attendance.keys,
+    attendance.containsKey(today) ? today : shiftDay(today, -1),
+  );
   WeeklyActivity get week => weeklyActivity(roundsByDay, winsByDay, today);
-  bool get canCheckIn => !attendance.containsKey(today) && !attendance.keys.any((d) => d.compareTo(today) > 0);
-  bool get canClaimWeek => week.completed && !weeklyClaims.contains(weekStart(today)) && !weeklyClaims.any((d) => d.compareTo(weekStart(today)) > 0);
+  bool get canCheckIn =>
+      !attendance.containsKey(today) &&
+      !attendance.keys.any((d) => d.compareTo(today) > 0);
+  bool get canClaimWeek =>
+      week.completed &&
+      !weeklyClaims.contains(weekStart(today)) &&
+      !weeklyClaims.any((d) => d.compareTo(weekStart(today)) > 0);
 
   final storageWarning = false.obs;
   bool _ready = false;
@@ -201,11 +209,21 @@ class PlayerStore extends GetxController {
     }
     try {
       return await _db!.transaction((tx) async {
-        final previous = await tx.query('daily', where: 'k = ?', whereArgs: [key], limit: 1);
+        final previous = await tx.query(
+          'daily',
+          where: 'k = ?',
+          whereArgs: [key],
+          limit: 1,
+        );
         if (previous.isNotEmpty) return false;
         if (key.startsWith('attendance:')) {
           final prefix = key.substring(0, key.lastIndexOf(':') + 1);
-          final existing = await tx.query('daily', where: 'k LIKE ?', whereArgs: ['$prefix%'], limit: 1);
+          final existing = await tx.query(
+            'daily',
+            where: 'k LIKE ?',
+            whereArgs: ['$prefix%'],
+            limit: 1,
+          );
           if (existing.isNotEmpty) return false;
         }
         await tx.insert('daily', {'k': key});
@@ -222,7 +240,9 @@ class PlayerStore extends GetxController {
     _claiming = true;
     final date = today;
     try {
-      final reward = attendanceReward(consecutiveDays(attendance.keys, shiftDay(date, -1)) + 1);
+      final reward = attendanceReward(
+        consecutiveDays(attendance.keys, shiftDay(date, -1)) + 1,
+      );
       if (!await _saveReward('attendance:$date:$reward')) return 0;
       attendance[date] = reward;
       xp.value += reward;
@@ -320,7 +340,9 @@ class PlayerStore extends GetxController {
       'wins': (a['wins'] ?? 0) + w,
       'seconds': (a['seconds'] ?? 0) + (r['seconds'] as int),
     };
-    final date = dayKey(DateTime.fromMillisecondsSinceEpoch(r['created'] as int));
+    final date = dayKey(
+      DateTime.fromMillisecondsSinceEpoch(r['created'] as int),
+    );
     roundsByDay[date] = (roundsByDay[date] ?? 0) + 1;
     winsByDay[date] = (winsByDay[date] ?? 0) + w;
     total.value++;

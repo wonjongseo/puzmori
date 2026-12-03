@@ -59,7 +59,11 @@ class LivePuzzle extends Puzzle {
   bool get paddleGame => info.id == 'brick_breaker' || info.id == 'pinball';
   int get paddleHalfWidth => meta.length >= 6 && meta[5] > 0 ? 2 : 1;
   int get lives => meta.length >= 5 ? meta[4] : 1;
-  int get pinTarget => difficulty >= 3 ? 180 : difficulty == 2 ? 140 : 100;
+  int get pinTarget => difficulty >= 3
+      ? 180
+      : difficulty == 2
+      ? 140
+      : 100;
 
   int _food() {
     final spaces = [
@@ -89,7 +93,9 @@ class LivePuzzle extends Puzzle {
   @override
   String get detail => info.id == 'reaction' || info.id == 'duel'
       ? (meta[1] == 1 ? '● GO!' : '…')
-      : paddleGame ? '${List.filled(lives.clamp(0, 3).toInt(), '♥').join()}${paddleHalfWidth > 1 ? '  ↔' : ''}' : '';
+      : paddleGame
+      ? '${List.filled(lives.clamp(0, 3).toInt(), '♥').join()}${paddleHalfWidth > 1 ? '  ↔' : ''}'
+      : '';
   @override
   bool get canHint => false;
   void _render() {
@@ -147,8 +153,15 @@ class LivePuzzle extends Puzzle {
     }
     if (paddleGame) {
       if (i == meta[1]) return '●';
-      if (i ~/ cols == rows - 1 && (i % cols - meta[0]).abs() <= paddleHalfWidth) return '▬';
-      return switch (aux[i]) { 1 => '▪', 2 => '◆', 3 => '✦', _ => '' };
+      if (i ~/ cols == rows - 1 &&
+          (i % cols - meta[0]).abs() <= paddleHalfWidth)
+        return '▬';
+      return switch (aux[i]) {
+        1 => '▪',
+        2 => '◆',
+        3 => '✦',
+        _ => '',
+      };
     }
     return b[i] == 3
         ? '●'

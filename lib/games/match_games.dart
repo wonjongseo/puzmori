@@ -10,14 +10,30 @@ class MatchPuzzle extends Puzzle {
   bool get dice => info.id == 'dice_merge';
   final int difficulty;
   bool get endless => !dice && difficulty == 3;
-  int get stage => !dice && difficulty >= 4 ? (difficulty - 3).clamp(1, 10).toInt() : 0;
-  int get moveLimit => dice ? 30 : difficulty == 0 ? 35 : difficulty == 2 ? 25 : 30;
-  int get target => dice ? 900 : stage > 0 ? 1000 + stage * 200 : difficulty == 0 ? 800 : difficulty == 2 ? 1800 : 1200;
+  int get stage =>
+      !dice && difficulty >= 4 ? (difficulty - 3).clamp(1, 10).toInt() : 0;
+  int get moveLimit => dice
+      ? 30
+      : difficulty == 0
+      ? 35
+      : difficulty == 2
+      ? 25
+      : 30;
+  int get target => dice
+      ? 900
+      : stage > 0
+      ? 1000 + stage * 200
+      : difficulty == 0
+      ? 800
+      : difficulty == 2
+      ? 1800
+      : 1200;
   int _color(int value) => dice ? value : value % 10;
   bool _special(int value) => !dice && value >= 10;
 
   @override
-  List<GameButton> get buttons => endless ? const [GameButton('■', -99)] : const [];
+  List<GameButton> get buttons =>
+      endless ? const [GameButton('■', -99)] : const [];
   @override
   void action(int code) {
     if (!ended && endless && code == -99 && moves > 0) {
@@ -28,6 +44,7 @@ class MatchPuzzle extends Puzzle {
       }
     }
   }
+
   @override
   int tone(int i) => dice ? super.tone(i) : _color(b[i]);
   @override
@@ -35,8 +52,9 @@ class MatchPuzzle extends Puzzle {
   @override
   String get detail => endless ? '∞' : '${math.max(0, moveLimit - moves)} ↔';
   @override
-  String label(int i) =>
-      dice ? (b[i] == 0 ? '' : '${b[i]}') : '${_special(b[i]) ? '✦' : ''}${colorSymbol(_color(b[i]))}';
+  String label(int i) => dice
+      ? (b[i] == 0 ? '' : '${b[i]}')
+      : '${_special(b[i]) ? '✦' : ''}${colorSymbol(_color(b[i]))}';
   Set<int> matches() {
     final out = <int>{};
     for (var i = 0; i < size; i++) {
@@ -44,7 +62,10 @@ class MatchPuzzle extends Puzzle {
       for (final d in [1, 2]) {
         final a = step(i, d);
         final c = a < 0 ? -1 : step(a, d);
-        if (c >= 0 && _color(b[a]) == _color(b[i]) && _color(b[c]) == _color(b[i])) out.addAll([i, a, c]);
+        if (c >= 0 &&
+            _color(b[a]) == _color(b[i]) &&
+            _color(b[c]) == _color(b[i]))
+          out.addAll([i, a, c]);
       }
     }
     return out;
@@ -442,7 +463,17 @@ class BlocksPuzzle extends Puzzle {
 }
 
 class SortPuzzle extends Puzzle {
-  SortPuzzle(GameInfo info, int seed, {int difficulty = 1}) : super(info, seed, 4, difficulty == 0 ? 5 : difficulty >= 2 ? 8 : 6) {
+  SortPuzzle(GameInfo info, int seed, {int difficulty = 1})
+    : super(
+        info,
+        seed,
+        4,
+        difficulty == 0
+            ? 5
+            : difficulty >= 2
+            ? 8
+            : 6,
+      ) {
     // Generate only from known-solvable states: reverse transfers preserve a legal inverse.
     for (var c = 0; c < cols - 2; c++) {
       for (var r = 0; r < 4; r++) {
@@ -758,7 +789,8 @@ class TrioPuzzle extends Puzzle {
 }
 
 class PairPuzzle extends Puzzle {
-  PairPuzzle(GameInfo info, int seed, {this.difficulty = 1}) : super(info, seed, 6, 6) {
+  PairPuzzle(GameInfo info, int seed, {this.difficulty = 1})
+    : super(info, seed, 6, 6) {
     if (mahjong) {
       // Mirrored rows are removable from both edges, one pair at a time.
       for (var r = 0; r < rows; r++) {
@@ -794,6 +826,7 @@ class PairPuzzle extends Puzzle {
     if (!valid(neighbor) || b[neighbor] == 0) return false;
     return !stacked(from) || stacked(neighbor);
   }
+
   bool _free(int i) =>
       b[i] > 0 &&
       (!mahjong ||
@@ -807,7 +840,8 @@ class PairPuzzle extends Puzzle {
       _free(c) &&
       (mahjong ? b[a] == b[c] : neighbors(a).contains(c) && b[a] + b[c] == 10);
   @override
-  String label(int i) => mahjong ? '${stacked(i) ? '²' : ''}${colorSymbol(b[i])}' : super.label(i);
+  String label(int i) =>
+      mahjong ? '${stacked(i) ? '²' : ''}${colorSymbol(b[i])}' : super.label(i);
   @override
   String get objective => '${score ~/ 10} / ${layered ? size : size ~/ 2}';
   @override

@@ -278,7 +278,8 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   void _save() {
-    if (!networkGame && !widget.practice && !p.ended) unawaited(s.save(session));
+    if (!networkGame && !widget.practice && !p.ended)
+      unawaited(s.save(session));
   }
 
   void _interact(
@@ -736,15 +737,24 @@ class _PlayScreenState extends State<PlayScreen>
     if (p.info.id == 'mahjong') return [1, 2];
     if (p is SolitairePuzzle) return [0, 1];
     if (p is SortPuzzle) return [0, 1, 2];
-    if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return [1, 2, 3];
+    if (const {'brick_breaker', 'pinball'}.contains(p.info.id))
+      return [1, 2, 3];
     return List.generate(14, (i) => i);
   }
 
   String _modeLabel(int difficulty) {
-    if (p.info.id == 'mahjong') return t(difficulty >= 2 ? 'twoLayers' : 'oneLayer');
-    if (p is SolitairePuzzle) return t(difficulty == 0 ? 'relaxedMode' : 'normal');
-    if (p is SortPuzzle) return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0 ? 3 : difficulty >= 2 ? 6 : 4}';
-    if (const {'brick_breaker', 'pinball'}.contains(p.info.id)) return '${t('stageMode')} $difficulty';
+    if (p.info.id == 'mahjong')
+      return t(difficulty >= 2 ? 'twoLayers' : 'oneLayer');
+    if (p is SolitairePuzzle)
+      return t(difficulty == 0 ? 'relaxedMode' : 'normal');
+    if (p is SortPuzzle)
+      return '${t(['easy', 'normal', 'hard'][difficulty.clamp(0, 2).toInt()])} · ${difficulty == 0
+          ? 3
+          : difficulty >= 2
+          ? 6
+          : 4}';
+    if (const {'brick_breaker', 'pinball'}.contains(p.info.id))
+      return '${t('stageMode')} $difficulty';
     return difficulty == 3
         ? t('endlessMode')
         : difficulty >= 4
@@ -782,7 +792,9 @@ class _PlayScreenState extends State<PlayScreen>
     await s.setting('reviewRequested', 'true');
     if (!mounted || !foreground || ads.overlay.value) return;
     try {
-      await const MethodChannel('puzmori/support').invokeMethod<void>('requestReview');
+      await const MethodChannel(
+        'puzmori/support',
+      ).invokeMethod<void>('requestReview');
     } on PlatformException {
       // The store controls availability and display frequency.
     } on MissingPluginException {
@@ -791,13 +803,18 @@ class _PlayScreenState extends State<PlayScreen>
   }
 
   Future<void> _copyResult() async {
-    final text = 'Puzmori · ${p.info.name(s.language.value)}\n'
+    final text =
+        'Puzmori · ${p.info.name(s.language.value)}\n'
         '${t('score')}: ${p.score} · ${t('moves')}: ${p.moves}\n'
         'https://wonjongseo.github.io/puzmori/';
     try {
       var opened = false;
       try {
-        opened = await const MethodChannel('puzmori/support').invokeMethod<bool>('shareResult', {'text': text}) ?? false;
+        opened =
+            await const MethodChannel(
+              'puzmori/support',
+            ).invokeMethod<bool>('shareResult', {'text': text}) ??
+            false;
       } on PlatformException {
         // Clipboard remains available if sharing is unsupported.
       } on MissingPluginException {
@@ -904,14 +921,31 @@ class _PlayScreenState extends State<PlayScreen>
                             padding: const EdgeInsets.all(12),
                             child: Column(
                               children: [
-                                Text(t('practiceNote'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                Text(
+                                  t('practiceNote'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
-                                Text(guideTips[p.info.id]?[s.language.value] ?? p.info.help(s.language.value)),
+                                Text(
+                                  guideTips[p.info.id]?[s.language.value] ??
+                                      p.info.help(s.language.value),
+                                ),
                               ],
                             ),
                           ),
                         ),
-                      if (!networkGame && session.daily == null && (p.info.id == 'match3' || p.info.id == 'mahjong' || p is SortPuzzle || p is SolitairePuzzle || const {'brick_breaker', 'pinball'}.contains(p.info.id)))
+                      if (!networkGame &&
+                          session.daily == null &&
+                          (p.info.id == 'match3' ||
+                              p.info.id == 'mahjong' ||
+                              p is SortPuzzle ||
+                              p is SolitairePuzzle ||
+                              const {
+                                'brick_breaker',
+                                'pinball',
+                              }.contains(p.info.id)))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: OutlinedButton.icon(
@@ -1030,7 +1064,9 @@ class _PlayScreenState extends State<PlayScreen>
                             p.detail == '● GO!'
                                 ? '● ${t('go')}'
                                 : p is MatchPuzzle
-                                ? ((p as MatchPuzzle).endless ? t('endlessMode') : '${t('movesLeft')}: ${math.max(0, (p as MatchPuzzle).moveLimit - p.moves)}')
+                                ? ((p as MatchPuzzle).endless
+                                      ? t('endlessMode')
+                                      : '${t('movesLeft')}: ${math.max(0, (p as MatchPuzzle).moveLimit - p.moves)}')
                                 : p.detail,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -1191,17 +1227,26 @@ class _PlayScreenState extends State<PlayScreen>
                         if (p.numbered)
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              final compact = constraints.maxWidth < 9 * 48 + 8 * 4;
+                              final compact =
+                                  constraints.maxWidth < 9 * 48 + 8 * 4;
                               final keys = [
                                 for (var n = 1; n <= 9; n++)
-                                  _key('$n', () => _interact(() => p.action(n)), numeric: true),
+                                  _key(
+                                    '$n',
+                                    () => _interact(() => p.action(n)),
+                                    numeric: true,
+                                  ),
                               ];
                               return Column(
                                 children: [
                                   if (compact)
                                     Row(
                                       children: [
-                                        for (var i = 0; i < keys.length; i++) ...[
+                                        for (
+                                          var i = 0;
+                                          i < keys.length;
+                                          i++
+                                        ) ...[
                                           if (i > 0) const SizedBox(width: 3),
                                           Expanded(child: keys[i]),
                                         ],
@@ -1225,7 +1270,9 @@ class _PlayScreenState extends State<PlayScreen>
                               children: [
                                 for (final k in p.buttons)
                                   _key(
-                                    p is MatchPuzzle && k.code == -99 ? t('finishRun') : k.text,
+                                    p is MatchPuzzle && k.code == -99
+                                        ? t('finishRun')
+                                        : k.text,
                                     () => _interact(() => p.action(k.code)),
                                   ),
                               ],
@@ -1475,9 +1522,12 @@ class _PlayScreenState extends State<PlayScreen>
               const SizedBox(width: 12),
               SizedBox.square(
                 dimension: 60,
-                child: CustomPaint(painter: _TangramPreview(
-                  game.piece(game.selected), gardenColors[game.selected],
-                )),
+                child: CustomPaint(
+                  painter: _TangramPreview(
+                    game.piece(game.selected),
+                    gardenColors[game.selected],
+                  ),
+                ),
               ),
             ],
           ),
@@ -1487,11 +1537,15 @@ class _PlayScreenState extends State<PlayScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CustomPaint(painter: _TangramPainter(game, Theme.of(context).colorScheme)),
+            CustomPaint(
+              painter: _TangramPainter(game, Theme.of(context).colorScheme),
+            ),
             GridView.builder(
               padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: game.cols),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: game.cols,
+              ),
               itemCount: game.size,
               itemBuilder: (context, i) => Semantics(
                 button: true,
@@ -1644,23 +1698,44 @@ class _PlayScreenState extends State<PlayScreen>
               color: fg,
             ),
           );
-    final numberedColor = s.highContrast.value && tone > 0 && label.isNotEmpty &&
-        (p is SortPuzzle || const {'match3', 'memory', 'triple_tile', 'mahjong'}.contains(p.info.id));
-    final child = numberedColor ? Stack(
-      fit: StackFit.expand,
-      children: [
-        Center(child: baseChild),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(4)),
-            child: Text('$tone', style: TextStyle(color: Colors.white, fontSize: math.min(12, cell * .3), fontWeight: FontWeight.w900)),
-          ),
-        ),
-      ],
-    ) : baseChild;
+    final numberedColor =
+        s.highContrast.value &&
+        tone > 0 &&
+        label.isNotEmpty &&
+        (p is SortPuzzle ||
+            const {
+              'match3',
+              'memory',
+              'triple_tile',
+              'mahjong',
+            }.contains(p.info.id));
+    final child = numberedColor
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(child: baseChild),
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    '$tone',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: math.min(12, cell * .3),
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          )
+        : baseChild;
     final visual = p.info.live || reduceMotion
         ? child
         : AnimatedSwitcher(
@@ -1708,8 +1783,18 @@ class _PlayScreenState extends State<PlayScreen>
         border: Border.all(
           color: selected
               ? Colors.white
-              : Colors.white.withValues(alpha: s.highContrast.value ? .85 : tone == 0 ? .05 : .12),
-          width: selected ? 2.3 : s.highContrast.value ? 1.6 : 1,
+              : Colors.white.withValues(
+                  alpha: s.highContrast.value
+                      ? .85
+                      : tone == 0
+                      ? .05
+                      : .12,
+                ),
+          width: selected
+              ? 2.3
+              : s.highContrast.value
+              ? 1.6
+              : 1,
         ),
         boxShadow: selected
             ? [
@@ -1733,7 +1818,8 @@ class _PlayScreenState extends State<PlayScreen>
     return Semantics(
       button: true,
       selected: selected,
-      label: '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label${numberedColor ? ', $tone' : ''}',
+      label:
+          '${i ~/ p.cols + 1}, ${i % p.cols + 1}, $label${numberedColor ? ', $tone' : ''}',
       child: InkWell(
         onTap: () => _tapCell(i),
         onLongPress: () => _tapCell(i, hold: true),
@@ -1773,7 +1859,11 @@ class _PlayScreenState extends State<PlayScreen>
           ),
           if (p.won && p.info.twoPlayers) Text('${t('winner')}: P${p.turn}'),
           const SizedBox(height: 7),
-          Text(widget.practice ? t('practiceNote') : '+$earned XP   ·   ${t('best')} ${s.records[p.info.id]?['best'] ?? p.score}'),
+          Text(
+            widget.practice
+                ? t('practiceNote')
+                : '+$earned XP   ·   ${t('best')} ${s.records[p.info.id]?['best'] ?? p.score}',
+          ),
           const SizedBox(height: 15),
           SizedBox(
             width: double.infinity,
@@ -1782,9 +1872,19 @@ class _PlayScreenState extends State<PlayScreen>
               child: Text(t('again')),
             ),
           ),
-          if (p.won && ((p is MatchPuzzle && (p as MatchPuzzle).stage > 0 && (p as MatchPuzzle).stage < 10) || (const {'brick_breaker', 'pinball'}.contains(p.info.id) && session.difficulty < 3)))
+          if (p.won &&
+              ((p is MatchPuzzle &&
+                      (p as MatchPuzzle).stage > 0 &&
+                      (p as MatchPuzzle).stage < 10) ||
+                  (const {'brick_breaker', 'pinball'}.contains(p.info.id) &&
+                      session.difficulty < 3)))
             FilledButton.tonalIcon(
-              onPressed: busy ? null : () => _restart(finished: true, difficulty: session.difficulty + 1),
+              onPressed: busy
+                  ? null
+                  : () => _restart(
+                      finished: true,
+                      difficulty: session.difficulty + 1,
+                    ),
               icon: const Icon(Icons.arrow_forward_rounded),
               label: Text(t('nextStage')),
             ),
@@ -1821,11 +1921,19 @@ class _TangramPreview extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = points.map((p) => p.$1).reduce(math.max);
     final h = points.map((p) => p.$2).reduce(math.max);
-    final unit = math.min(size.width / math.max(1, w), size.height / math.max(1, h)) * .9;
-    canvas.drawPath(_polygonPath(points, unit,
-      Offset((size.width - w * unit) / 2, (size.height - h * unit) / 2)),
-      Paint()..color = color);
+    final unit =
+        math.min(size.width / math.max(1, w), size.height / math.max(1, h)) *
+        .9;
+    canvas.drawPath(
+      _polygonPath(
+        points,
+        unit,
+        Offset((size.width - w * unit) / 2, (size.height - h * unit) / 2),
+      ),
+      Paint()..color = color,
+    );
   }
+
   @override
   bool shouldRepaint(covariant _TangramPreview oldDelegate) => true;
 }
@@ -1838,35 +1946,67 @@ class _TangramPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final unit = size.width / game.cols;
     final paint = Paint();
-    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
-      paint..color = colors.surfaceContainerHighest);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
+      paint..color = colors.surfaceContainerHighest,
+    );
     for (var i = 0; i < game.size; i++) {
       final x = i % game.cols * unit, y = i ~/ game.cols * unit;
-      final corners = [Offset(x, y), Offset(x + unit, y),
-        Offset(x + unit, y + unit), Offset(x, y + unit)];
+      final corners = [
+        Offset(x, y),
+        Offset(x + unit, y),
+        Offset(x + unit, y + unit),
+        Offset(x, y + unit),
+      ];
       final center = Offset(x + unit / 2, y + unit / 2);
       for (var side = 0; side < 4; side++) {
         if ((game.target[i] & (1 << side)) == 0) continue;
-        final path = Path()..moveTo(corners[side].dx, corners[side].dy)
+        final path = Path()
+          ..moveTo(corners[side].dx, corners[side].dy)
           ..lineTo(corners[(side + 1) % 4].dx, corners[(side + 1) % 4].dy)
-          ..lineTo(center.dx, center.dy)..close();
-        canvas.drawPath(path, paint..color = colors.primary.withValues(alpha: .24));
+          ..lineTo(center.dx, center.dy)
+          ..close();
+        canvas.drawPath(
+          path,
+          paint..color = colors.primary.withValues(alpha: .24),
+        );
       }
     }
     for (var i = 0; i < 7; i++) {
       final points = game.positioned(i);
       if (points.isEmpty) continue;
       final path = _polygonPath(points, unit, Offset.zero);
-      canvas.drawPath(path, paint..color = gardenColors[i]..style = PaintingStyle.fill);
-      canvas.drawPath(path, paint..color = colors.surface..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      canvas.drawPath(
+        path,
+        paint
+          ..color = gardenColors[i]
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        path,
+        paint
+          ..color = colors.surface
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
       paint.style = PaintingStyle.fill;
     }
     for (var i = 0; i <= game.rows; i++) {
-      canvas.drawLine(Offset(0, i * unit), Offset(size.width, i * unit),
-        paint..color = colors.onSurface.withValues(alpha: .12)..strokeWidth = .7);
-      canvas.drawLine(Offset(i * unit, 0), Offset(i * unit, size.height), paint);
+      canvas.drawLine(
+        Offset(0, i * unit),
+        Offset(size.width, i * unit),
+        paint
+          ..color = colors.onSurface.withValues(alpha: .12)
+          ..strokeWidth = .7,
+      );
+      canvas.drawLine(
+        Offset(i * unit, 0),
+        Offset(i * unit, size.height),
+        paint,
+      );
     }
   }
+
   @override
   bool shouldRepaint(covariant _TangramPainter oldDelegate) => true;
 }
@@ -1960,7 +2100,6 @@ class _FruitPainter extends CustomPainter {
   bool shouldRepaint(covariant _FruitPainter oldDelegate) => true;
 }
 
-
 /// Shared, theme-aware game action surface. Game rules remain in Puzzle.
 class _GameControlKey extends StatefulWidget {
   const _GameControlKey({
@@ -1991,7 +2130,10 @@ class _GameControlKeyState extends State<_GameControlKey> {
       duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
       child: Material(
         color: enabled
-            ? Color.alphaBlend(scheme.primary.withValues(alpha: .10), scheme.surface)
+            ? Color.alphaBlend(
+                scheme.primary.withValues(alpha: .10),
+                scheme.surface,
+              )
             : scheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -2011,7 +2153,9 @@ class _GameControlKeyState extends State<_GameControlKey> {
               minWidth: widget.numeric ? 0 : 48,
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: widget.numeric ? 2 : 14),
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.numeric ? 2 : 14,
+              ),
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
@@ -2019,7 +2163,9 @@ class _GameControlKeyState extends State<_GameControlKey> {
                     ? Text(
                         widget.label,
                         style: TextStyle(
-                          color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: .38),
+                          color: enabled
+                              ? scheme.primary
+                              : scheme.onSurface.withValues(alpha: .38),
                           fontSize: 21,
                         ),
                       )
@@ -2027,7 +2173,9 @@ class _GameControlKeyState extends State<_GameControlKey> {
                         widget.label,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: .38),
+                          color: enabled
+                              ? scheme.primary
+                              : scheme.onSurface.withValues(alpha: .38),
                           fontSize: widget.numeric ? 20 : 15,
                           fontWeight: FontWeight.w800,
                         ),

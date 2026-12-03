@@ -9,21 +9,29 @@ const _channel = MethodChannel('puzmori/support');
 String supportSubject(int language, {required bool bug}) =>
     'Puzmori - ${tr(bug ? 'supportBug' : 'supportInquiry', language)}';
 
-String supportBody(int language, {required bool bug, required String platform}) =>
-    [
-      tr(bug ? 'supportBugTemplate' : 'supportInquiryTemplate', language),
-      '',
-      'Platform: $platform',
-      tr('supportVersion', language),
-    ].join('\n');
+String supportBody(
+  int language, {
+  required bool bug,
+  required String platform,
+}) => [
+  tr(bug ? 'supportBugTemplate' : 'supportInquiryTemplate', language),
+  '',
+  'Platform: $platform',
+  tr('supportVersion', language),
+].join('\n');
 
 Uri supportUri(String subject, String body) => Uri(
   scheme: 'mailto',
   path: supportAddress,
-  query: 'subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}',
+  query:
+      'subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}',
 );
 
-Future<void> showSupport(BuildContext context, int language, {required bool bug}) async {
+Future<void> showSupport(
+  BuildContext context,
+  int language, {
+  required bool bug,
+}) async {
   final subject = supportSubject(language, bug: bug);
   final body = supportBody(
     language,
@@ -32,12 +40,17 @@ Future<void> showSupport(BuildContext context, int language, {required bool bug}
   );
   await showDialog<void>(
     context: context,
-    builder: (_) => _SupportDialog(language: language, subject: subject, body: body),
+    builder: (_) =>
+        _SupportDialog(language: language, subject: subject, body: body),
   );
 }
 
 class _SupportDialog extends StatefulWidget {
-  const _SupportDialog({required this.language, required this.subject, required this.body});
+  const _SupportDialog({
+    required this.language,
+    required this.subject,
+    required this.body,
+  });
   final int language;
   final String subject;
   final String body;
@@ -53,14 +66,19 @@ class _SupportDialogState extends State<_SupportDialog> {
 
   Future<void> _open() async {
     if (opening) return;
-    setState(() { opening = true; notice = null; });
+    setState(() {
+      opening = true;
+      notice = null;
+    });
     bool opened = false;
     try {
-      opened = await _channel.invokeMethod<bool>('openEmail', {
-        'uri': supportUri(widget.subject, widget.body).toString(),
-        'subject': widget.subject,
-        'body': widget.body,
-      }) ?? false;
+      opened =
+          await _channel.invokeMethod<bool>('openEmail', {
+            'uri': supportUri(widget.subject, widget.body).toString(),
+            'subject': widget.subject,
+            'body': widget.body,
+          }) ??
+          false;
     } on PlatformException {
       // A device may have no configured mail app.
     } on MissingPluginException {
@@ -103,9 +121,20 @@ class _SupportDialogState extends State<_SupportDialog> {
       ),
     ),
     actions: [
-      TextButton(onPressed: opening ? null : () => Navigator.pop(context), child: Text(t('cancel'))),
-      TextButton(onPressed: opening ? null : () => _copy(supportAddress), child: Text(t('supportCopyAddress'))),
-      TextButton(onPressed: opening ? null : () => _copy('${widget.subject}\n\n${widget.body}'), child: Text(t('supportCopyDraft'))),
+      TextButton(
+        onPressed: opening ? null : () => Navigator.pop(context),
+        child: Text(t('cancel')),
+      ),
+      TextButton(
+        onPressed: opening ? null : () => _copy(supportAddress),
+        child: Text(t('supportCopyAddress')),
+      ),
+      TextButton(
+        onPressed: opening
+            ? null
+            : () => _copy('${widget.subject}\n\n${widget.body}'),
+        child: Text(t('supportCopyDraft')),
+      ),
       FilledButton.icon(
         onPressed: opening ? null : _open,
         icon: const Icon(Icons.mail_outline_rounded),
