@@ -749,7 +749,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen>
       if (m.isHost)
         FilledButton(
           onPressed: m.next,
-          child: Text(t(m.finalRound ? 'mpBackLobby' : 'mpNextRound')),
+          child: Text(t(m.finalRound ? 'rematch' : 'mpNextRound')),
         )
       else
         Text(t('mpWaitHost'), textAlign: TextAlign.center),
