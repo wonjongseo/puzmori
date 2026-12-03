@@ -82,7 +82,7 @@ class LinePuzzle extends Puzzle {
 }
 
 class SolitairePuzzle extends Puzzle {
-  SolitairePuzzle(GameInfo info, int seed) : super(info, seed, 5, 7) {
+  SolitairePuzzle(GameInfo info, int seed, {this.difficulty = 1}) : super(info, seed, 5, 7) {
     final deck = [
       for (var s = 0; s < 4; s++)
         for (var n = 1; n <= 13; n++) s * 13 + n,
@@ -115,6 +115,8 @@ class SolitairePuzzle extends Puzzle {
     shuffle(deck);
     aux = deck;
   }
+  final int difficulty;
+  bool get wrapsRanks => difficulty == 0;
   int _rank(int card) => (card - 1) % 13 + 1;
   String _card(int card) => card == 0
       ? ''
@@ -135,7 +137,8 @@ class SolitairePuzzle extends Puzzle {
   List<GameButton> get buttons => [GameButton('▤ ${aux.length}', 1)];
   bool _exposed(int i) => b[i] > 0 && (i + cols >= size || b[i + cols] == 0);
   bool _legal(int i) =>
-      _exposed(i) && (_rank(b[i]) - _rank(meta[0])).abs() == 1;
+      _exposed(i) && ((_rank(b[i]) - _rank(meta[0])).abs() == 1 ||
+          (wrapsRanks && (_rank(b[i]) - _rank(meta[0])).abs() == 12));
   void _check() {
     if (b.every((v) => v == 0)) {
       win();
