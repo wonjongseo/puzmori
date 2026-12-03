@@ -10,6 +10,9 @@ import UserNotifications
   private var nearbyDiscovery: NearbyDiscovery?
   private var feedbackChannel: FlutterMethodChannel?
   private var supportChannel: FlutterMethodChannel?
+  private var purchaseChannel: FlutterMethodChannel?
+  private var purchaseUpdates: Task<Void, Never>?
+  private let removeAdsProduct = "puzmori_remove_ads"
   private var audioPlayers: [String: AVAudioPlayer] = [:]
   private var musicPlayer: AVAudioPlayer?
   private var audioMode: Bool?
@@ -34,7 +37,67 @@ import UserNotifications
     return launched
   }
 
+  private func hasRemoveAds() async -> Bool {
+    for await entry in Transaction.currentEntitlements {
+      if case .verified(let transaction) = entry,
+         transaction.productID == removeAdsProduct,
+         transaction.revocationDate == nil,
+         !transaction.isUpgraded {
+        return true
+      }
+    }
+    return false
+  }
+
   private func registerFeedback(_ messenger: FlutterBinaryMessenger) {
+    purchaseChannel = FlutterMethodChannel(name: "puzmori/purchase", binaryMessenger: messenger)
+    purchaseChannel?.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { result(nil); return }
+      guard ["status", "restore", "buy"].contains(call.method) else {
+        result(FlutterMethodNotImplemented); return
+      }
+      Task { @MainActor in
+        var status = "ready"
+        if call.method == "restore" {
+          do { try await AppStore.sync() } catch { status = "unavailable" }
+        }
+        let product = try? await Product.products(for: [self.removeAdsProduct]).first
+        if call.method == "buy" {
+          if let product = product, product.type == .nonConsumable {
+            do {
+              switch try await product.purchase() {
+              case .success(let verification):
+                if case .verified(let transaction) = verification,
+                   transaction.productID == self.removeAdsProduct,
+                   transaction.revocationDate == nil {
+                  await transaction.finish()
+                  status = "purchased"
+                } else { status = "unavailable" }
+              case .pending: status = "pending"
+              case .userCancelled: status = "cancelled"
+              @unknown default: status = "unavailable"
+              }
+            } catch { status = "unavailable" }
+          } else { status = "unavailable" }
+        }
+        let owned = await self.hasRemoveAds()
+        result(["owned": owned, "price": product?.displayPrice as Any? ?? NSNull(), "status": status])
+      }
+    }
+    purchaseUpdates?.cancel()
+    purchaseUpdates = Task { [weak self] in
+      for await update in Transaction.updates {
+        guard let self = self else { return }
+        if case .verified(let transaction) = update,
+           transaction.productID == self.removeAdsProduct {
+          await transaction.finish()
+          let owned = await self.hasRemoveAds()
+          await MainActor.run {
+            self.purchaseChannel?.invokeMethod("ownershipChanged", arguments: owned)
+          }
+        }
+      }
+    }
     supportChannel = FlutterMethodChannel(name: "puzmori/support", binaryMessenger: messenger)
     supportChannel?.setMethodCallHandler { call, result in
       if call.method == "setReminder" {
